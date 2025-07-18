@@ -16,7 +16,8 @@ const cameraMovingSlice = createSlice({
         },
         trackPlane(state){
             state.trackedPlane=!state.trackedPlane;
-        }
+        },
+        reset(state){}
     }
 });
 

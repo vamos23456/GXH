@@ -4,6 +4,7 @@ const flightInitialState = {
     routePoints:[],
     flightStart:false,
     flightSpeed:30,
+    reset:0,
 }
 
 const flightSlice = createSlice({
@@ -16,8 +17,8 @@ const flightSlice = createSlice({
         startFlight(state){
             state.flightStart=!state.flightStart;
         },
-        reset(state){
-
+        resetPlane(state){
+            state.reset ++;
         },
         setFlightSpeed(state,action){
             state.flightSpeed = action.payload;
@@ -29,5 +30,5 @@ const flightSlice = createSlice({
 )
 
 
-export const {loadData,startFlight,setFlightSpeed} = flightSlice.actions;
+export const {loadData,startFlight,setFlightSpeed,resetPlane} = flightSlice.actions;
 export default flightSlice.reducer;

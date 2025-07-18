@@ -4,7 +4,7 @@ import {flyTo,} from "../../store/cameraMovingSlice";
 import { useState } from "react";
 import { useAirportOptions } from "../../store/airportsSlice";
 import {loadAirportPrograms, loadFlightRoute} from "../../util/Loader";
-import {loadData, setFlightSpeed, startFlight} from "../../store/flightSlice";
+import {loadData, setFlightSpeed, startFlight,resetPlane} from "../../store/flightSlice";
 import {trackPlane} from "../../store/cameraMovingSlice";
 
 const highlightStyle = { background: '#e6f4ff' };
@@ -12,6 +12,7 @@ const highlightStyle = { background: '#e6f4ff' };
 export default function SideBar(){
     const dispatch = useDispatch();
     const [messageApi, contextHolder] = message.useMessage();
+    const shouldFly = useSelector(state=>state.flight.flightStart);
     const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
     const [targetAirportList, setTargetAirportList] = useState([]);
     const [routeFile, setRouteFile] = useState("");
@@ -92,6 +93,7 @@ export default function SideBar(){
                             />
                             <Button onClick={locateAirport}>定位机场</Button>
                         </Splitter.Panel>
+
                         <Splitter.Panel style={{flex:1}}>
                             <Table
                                 columns={airportColumns}
@@ -100,10 +102,13 @@ export default function SideBar(){
                             <Button onClick={importFlightRoute}>导入文件</Button>
                         </Splitter.Panel>
                         <Splitter.Panel style={{flex:1}}>
-                            <Button onClick={startSimulation}>开始模拟</Button>
+                            <Button onClick={startSimulation}>{shouldFly?'停止':"开始"}模拟</Button>
                             <Button onClick={(e)=>{
                                 dispatch(trackPlane())
                             }}>{trackedPlane?'停止':'开始'}追踪</Button>
+                            <Button onClick={(e)=>{
+                                dispatch(resetPlane())
+                            }}>重置</Button>
                             <Slider defaultValue={30} onChange={value=>{
                                 dispatch(setFlightSpeed(value))
                             }}/>
