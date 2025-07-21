@@ -22,6 +22,7 @@ export default defineConfig({
     ],
     // ② 告诉 Cesium 静态文件在哪里
     define: {
+        'process.env': { NODE_ENV: JSON.stringify(process.env.NODE_ENV || 'development') },
         CESIUM_BASE_URL: JSON.stringify('/Cesium/')
     },
     // ③ 可选：路径别名
