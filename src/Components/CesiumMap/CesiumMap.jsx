@@ -13,6 +13,7 @@ import {
 import {useDispatch, useSelector} from "react-redux";
 import {buildRouteSamples} from "../../util/RouteCompute";
 import {clearTarget} from "../../store/cameraMovingSlice";
+import {showRoute} from "../../store/flightSlice";
 
 Ion.defaultAccessToken = process.env.REACT_APP_CESIUM_TOKEN
 export default function CesiumMap() {
@@ -21,21 +22,28 @@ export default function CesiumMap() {
         const target=useSelector(state=>state.camera.target);
         const shouldFly = useSelector(state=>state.flight.flightStart);
         const flightSpeed = useSelector(state=>state.flight.flightSpeed);
+        const routeShown = useSelector(state=>state.flight.showRoute);
         const reset = useSelector(state=>state.flight.reset);
+        const [firstFly,setFirstFly] = useState(true);
+        const [shouldMoveCamera, setShouldMoveCamera] = useState(false);
         useEffect(() => {
-        if(shouldFly){
+        if(shouldFly && firstFly){
+            setFirstFly(false);
+            setShouldMoveCamera(true);
             dispatch(clearTarget());
         }
     }, [shouldFly]);
     useEffect(() => {
         setFlightStartTime(JulianDate.now());
+        setFirstFly(true);
     }, [reset]);
         const flightRoute = useSelector(state => state.flight.routePoints);
     const planeRef = useRef(null)
     const tracked = useSelector(state=>state.camera.trackedPlane);
 
-    const { posProp, points, stop: flightStopTime } = useMemo(() => {
+    const { posProp,orientProp ,resPt:points, stop: flightStopTime } = useMemo(() => {
         if (!Array.isArray(flightRoute) || flightRoute.length === 0) return {};
+        setShouldMoveCamera(true);
         return buildRouteSamples(flightRoute, flightStartTime, 250);
     }, [flightRoute, flightStartTime]);
 
@@ -68,13 +76,13 @@ export default function CesiumMap() {
           {/*<Entity position={tokyoPos} name="Tokyo" description="Hello Tokyo">*/}
           {/*    <PointGraphics pixelSize={10}/>*/}
           {/*</Entity>*/}
-          {points?.map((pos, i) => (
+          {routeShown && points?.map((pos, i) => (
               <Entity key={i} position={pos}>
                   <PointGraphics pixelSize={3} color={Color.RED} />
               </Entity>
           ))}
 
-          {points && (
+          {points && routeShown&&(
               <Entity>
                   <PolylineGraphics
                       positions={points}
@@ -85,17 +93,22 @@ export default function CesiumMap() {
               </Entity>
           )}
 
-          {posProp  &&(
+          {posProp &&(
               <Entity
                   id="plane"
                   ref={planeRef}
                   position={posProp}
                   availability={new TimeIntervalCollection([new TimeInterval({start:flightStartTime,stop:flightStopTime})])}
-                  orientation={new VelocityOrientationProperty(posProp)}
+                  // orientation={new VelocityOrientationProperty(posProp)}
+                    orientation={orientProp}
               >
-                  {/*<PathGraphics width={3}>*/}
+                  <PathGraphics
+                      width={3}
+                      material={Color.ORANGE}
+                      leadTime={0}
+                      trailTime={Number.POSITIVE_INFINITY}
+                  />
 
-                  {/*</PathGraphics>*/}
                   {/*<PointGraphics pixelSize={100} color={Color.RED} />*/}
                   <ModelGraphics
                   uri={`${process.env.PUBLIC_URL || ""}/data/model/Cesium_Air.glb`}
@@ -114,10 +127,11 @@ export default function CesiumMap() {
               multiplier={flightSpeed}
           />
           {
-              destination && (
+              destination &&shouldMoveCamera&& (
                   <CameraFlyTo
                   destination={destination}
                   duration={1}
+                  onComplete={()=>{setShouldMoveCamera(false)}}
               />
               )
           }

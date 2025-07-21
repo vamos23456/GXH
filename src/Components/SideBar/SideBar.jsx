@@ -4,7 +4,7 @@ import {flyTo,} from "../../store/cameraMovingSlice";
 import { useState } from "react";
 import { useAirportOptions } from "../../store/airportsSlice";
 import {loadAirportPrograms, loadFlightRoute} from "../../util/Loader";
-import {loadData, setFlightSpeed, startFlight,resetPlane} from "../../store/flightSlice";
+import {loadData, setFlightSpeed, startFlight, resetPlane, showRoute} from "../../store/flightSlice";
 import {trackPlane} from "../../store/cameraMovingSlice";
 
 const highlightStyle = { background: '#e6f4ff' };
@@ -18,6 +18,7 @@ export default function SideBar(){
     const [routeFile, setRouteFile] = useState("");
     const [selectedCell, setSelectedCell] = useState(null);
     const trackedPlane = useSelector(state=>state.camera.trackedPlane)
+    const routeShown = useSelector(state=>state.flight.showRoute)
     const airportColumns = [
         {
             title: "Name",
@@ -112,6 +113,9 @@ export default function SideBar(){
                             <Slider defaultValue={30} onChange={value=>{
                                 dispatch(setFlightSpeed(value))
                             }}/>
+                            <Button onClick={(e)=>{
+                                dispatch(showRoute())
+                            }}>{routeShown?'关闭':'开启'}航线</Button>
                         </Splitter.Panel>
                     </Splitter>
 
