@@ -4,7 +4,12 @@ import {
     Quaternion,
     SampledPositionProperty,
     JulianDate,
-    Math as CesiumMath
+    Math as CesiumMath,
+    Cartographic,
+    HeadingPitchRoll,
+    SampledProperty,
+    EllipsoidGeodesic,
+    Transforms, VelocityOrientationProperty,
 } from "cesium";
 
 /**
@@ -19,12 +24,12 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     const ARC_SEGS = 36;      // 细分段数
     const posProp = new SampledPositionProperty();
     const points = [];
+    const resPt = [];
     let tAccum = 0;
 
     // helper
     const toCart = ({ Lon, Lat, Alt = 0 }) =>
         Cartesian3.fromDegrees(Lon, Lat, Alt);
-
     /**
      * Append a Cartesian point and time stamp
      */
@@ -50,7 +55,9 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     let prev = toCart(route[0]);
     pushPoint(prev);
 
+
     for (let i = 1; i < route.length - 1; ++i) {
+
         const O = toCart(route[i]);          // pivot
         const next = toCart(route[i + 1]);
 
@@ -153,9 +160,97 @@ export function buildRouteSamples(route, start, speedMps = 250) {
         interpolationAlgorithm: CesiumMath.LAGRANGE_POLYNOMIAL_APPROXIMATION
     });                                                       // :contentReference[oaicite:11]{index=11}
 
+
+    for (let i = 0; i < route.length  ;++i){
+        resPt.push(toCart(route[i]));
+    }
+
+    console.log(resPt);
     return {
         posProp,
-        points,
+        orientProp: new VelocityOrientationProperty(posProp),
+        resPt,
         stop: JulianDate.addSeconds(start, tAccum, new JulianDate())   // :contentReference[oaicite:12]{index=12}
     };
 }
+
+
+// ─────────────────────────────────────────────────────────────
+// ① 独立函数：根据路径点生成“固定 15°”滚转的 SampledProperty<Quaternion>
+/**
+ * @param {Cartesian3[]} pts             路径采样点（ECEF）
+ * @param {JulianDate}   start           第一点对应的时间
+ * @param {number}       speedMps        估算空速 (m/s) – 用于计算采样时间间隔
+ * @param {number}       bankDeg         固定滚转角，默认 15°
+ * @param {number}       minDeltaDeg     航向差阈值，小于视作直飞
+ * @returns {SampledProperty<Quaternion>}
+ */
+export function buildFixedBankOrientation(
+    pts,
+    start,
+    speedMps = 250,
+    bankDeg = 15,
+    minDeltaDeg = 1
+) {
+    const orientProp = new VelocityOrientationProperty();
+    if (pts.length < 2) return orientProp;
+
+    const bankRad      = CesiumMath.toRadians(bankDeg);
+    const minDeltaRad  = CesiumMath.toRadians(minDeltaDeg);
+    let prevHd         = undefined;
+    let cursorTime     = JulianDate.clone(start);
+
+    // 逐段计算 heading / pitch / roll → quaternion
+    for (let i = 0; i < pts.length - 1; ++i) {
+        const pA   = pts[i];
+        const pB   = pts[i + 1];
+
+        // ---------- Heading (方位角) ----------
+        const geo  = new EllipsoidGeodesic(
+            Cartographic.fromCartesian(pA),
+            Cartographic.fromCartesian(pB)
+        );
+        let hd = geo.startHeading;                     // (-π, π]
+
+        // ---------- Pitch (俯仰角) ----------
+        const horizDist = geo.surfaceDistance;         // 地表水平距离
+        const vertDiff  = Cartesian3.magnitude(pB) - Cartesian3.magnitude(pA);
+        const pitch     = Math.atan2(vertDiff, horizDist); // 上坡为正
+
+        // ---------- Roll (滚转角) ----------
+        let roll = 0;
+        if (prevHd !== undefined) {
+            const dH = CesiumMath.negativePiToPi(hd - prevHd);
+            if (Math.abs(dH) >= minDeltaRad) {
+                roll = dH > 0 ? +bankRad : -bankRad;   // 右转 / 左转
+            }
+        }
+        prevHd = hd;
+
+        // ---------- Quaternion ----------
+        const quat = Transforms.headingPitchRollQuaternion(
+            pA,
+            new HeadingPitchRoll(hd, pitch, roll)
+        );
+        orientProp.addSample(cursorTime, quat);
+
+        // ---------- 时间推进 ----------
+        const segLen = Cartesian3.distance(pA, pB);
+        cursorTime   = JulianDate.addSeconds(cursorTime, segLen / speedMps, new JulianDate());
+    }
+
+    // 为最后一点补一个无滚转样本，避免尾部倾斜
+    const lastQuat = Transforms.headingPitchRollQuaternion(
+        pts.at(-1),
+        new HeadingPitchRoll(prevHd ?? 0, 0, 0)
+    );
+    orientProp.addSample(cursorTime, lastQuat);
+
+    orientProp.setInterpolationOptions({
+        interpolationDegree: 1,
+        interpolationAlgorithm: CesiumMath.LAGRANGE_POLYNOMIAL_APPROXIMATION,
+    });
+
+    return orientProp;
+}
+// ─────────────────────────────────────────────────────────────

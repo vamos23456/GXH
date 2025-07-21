@@ -18,7 +18,7 @@ import {flyTo,} from "../../store/cameraMovingSlice";
 import { useState } from "react";
 import { useAirportOptions } from "../../store/airportsSlice";
 import {loadAirportPrograms, loadFlightRoute} from "../../util/Loader";
-import {loadData, setFlightSpeed, startFlight,resetPlane} from "../../store/flightSlice";
+import {loadData, setFlightSpeed, startFlight, resetPlane, showRoute} from "../../store/flightSlice";
 import {trackPlane} from "../../store/cameraMovingSlice";
 import {EnvironmentOutlined, SearchOutlined,ImportOutlined,ThunderboltOutlined,PlayCircleOutlined,ReloadOutlined,PauseCircleOutlined,EyeOutlined, InfoCircleOutlined, SyncOutlined } from "@ant-design/icons";
 
@@ -37,6 +37,7 @@ export default function SideBar({ mode = 'search' }){
     const [routeFile, setRouteFile] = useState("");
     const [selectedCell, setSelectedCell] = useState(null);
     const trackedPlane = useSelector(state=>state.camera.trackedPlane)
+    const routeShown = useSelector(state=>state.flight.showRoute)
     const airportColumns = [
         {
             title: "Name",
@@ -100,13 +101,13 @@ export default function SideBar({ mode = 'search' }){
     };
     const filter = (inputValue, path) =>
         path.some(option => option.label.toLowerCase().indexOf(inputValue.toLowerCase()) > -1);
-    
+
     const refreshData = () => {
         if (location.name) {
             loadAirportPrograms(location.name).then(r => setTargetAirportList(r)).catch(e => console.log(e))
         }
     }
-    
+
     // 机场搜索面板
     const renderSearchPanel = () => (
         <Card
@@ -130,7 +131,7 @@ export default function SideBar({ mode = 'search' }){
                         选择目标机场进行定位和航线加载
                     </Text>
                 </div>
-                
+
                 <Cascader
                     options={airportOptions}
                     onChange={cascaderChange}
@@ -140,9 +141,9 @@ export default function SideBar({ mode = 'search' }){
                     style={{ width: "100%" }}
                     size="large"
                 />
-                
-                <Button 
-                    type="primary" 
+
+                <Button
+                    type="primary"
                     icon={<EnvironmentOutlined />}
                     onClick={locateAirport}
                     size="large"
@@ -150,9 +151,9 @@ export default function SideBar({ mode = 'search' }){
                 >
                     定位机场
                 </Button>
-                
 
-                
+
+
                 <div style={{ background: '#f5f5f5', padding: '12px', borderRadius: '6px' }}>
                     <Space direction="vertical" style={{ width: "100%" }} size="small">
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -172,7 +173,7 @@ export default function SideBar({ mode = 'search' }){
             </Space>
         </Card>
     );
-    
+
     // 航线选择面板
     const renderRoutePanel = () => (
         <Card
@@ -196,7 +197,7 @@ export default function SideBar({ mode = 'search' }){
                         选择可用的航线文件进行导入
                     </Text>
                 </div>
-                
+
                 <Table
                     columns={airportColumns}
                     dataSource={targetAirportList}
@@ -205,9 +206,9 @@ export default function SideBar({ mode = 'search' }){
                     scroll={{ y: 400 }}
                     style={{ marginBottom: '16px' }}
                 />
-                
+
                 <Space style={{ width: "100%" }}>
-                    <Button 
+                    <Button
                         type="primary"
                         icon={<ImportOutlined />}
                         onClick={importFlightRoute}
@@ -216,7 +217,7 @@ export default function SideBar({ mode = 'search' }){
                     >
                         导入航线
                     </Button>
-                    <Button 
+                    <Button
                         icon={<SyncOutlined />}
                         onClick={refreshData}
                         title="刷新航线列表"
@@ -227,7 +228,7 @@ export default function SideBar({ mode = 'search' }){
             </Space>
         </Card>
     );
-    
+
     // 航线信息面板
     const renderInfoPanel = () => (
         <Card
@@ -300,7 +301,7 @@ export default function SideBar({ mode = 'search' }){
             </Space>
         </Card>
     );
-    
+
     // 飞行控制面板
     const renderControlPanel = () => (
         <Card
@@ -379,11 +380,9 @@ export default function SideBar({ mode = 'search' }){
                     >
                         重置飞机
                     </Button>
-<Button
-    size="large"
-    style={{width: "100%"}}>
-    显示航线
-</Button>
+                        <Button onClick={(e)=>{
+                            dispatch(showRoute())
+                        }}>{routeShown?'关闭':'开启'}航线</Button>
                     </Flex>
                 </Space>
 
