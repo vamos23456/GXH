@@ -15,7 +15,7 @@ import {buildRouteSamples} from "../../util/RouteCompute";
 import {clearTarget} from "../../store/cameraMovingSlice";
 import {showRoute} from "../../store/flightSlice";
 
-Ion.defaultAccessToken = process.env.REACT_APP_CESIUM_TOKEN
+Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_TOKEN
 export default function CesiumMap() {
     const dispatch = useDispatch();
     const [flightStartTime,setFlightStartTime] = useState(JulianDate.now())
