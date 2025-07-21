@@ -1,4 +1,18 @@
-import {Button, message, Cascader, Splitter, List, Table, Slider} from "antd";
+import {
+    Button,
+    message,
+    Cascader,
+    Splitter,
+    List,
+    Table,
+    Slider,
+    Card,
+    Space,
+    Divider,
+    Typography,
+    Badge,
+    Flex, Tooltip
+} from "antd";
 import {useDispatch, useSelector} from "react-redux";
 import {flyTo,} from "../../store/cameraMovingSlice";
 import { useState } from "react";
@@ -6,10 +20,15 @@ import { useAirportOptions } from "../../store/airportsSlice";
 import {loadAirportPrograms, loadFlightRoute} from "../../util/Loader";
 import {loadData, setFlightSpeed, startFlight,resetPlane} from "../../store/flightSlice";
 import {trackPlane} from "../../store/cameraMovingSlice";
+import {EnvironmentOutlined, SearchOutlined,ImportOutlined,ThunderboltOutlined,PlayCircleOutlined,ReloadOutlined,PauseCircleOutlined,EyeOutlined, InfoCircleOutlined, SyncOutlined } from "@ant-design/icons";
+
+
 
 const highlightStyle = { background: '#e6f4ff' };
 
-export default function SideBar(){
+const { Text,Title } = Typography;
+
+export default function SideBar({ mode = 'search' }){
     const dispatch = useDispatch();
     const [messageApi, contextHolder] = message.useMessage();
     const shouldFly = useSelector(state=>state.flight.flightStart);
@@ -79,44 +98,321 @@ export default function SideBar(){
         }
 
     };
+    const filter = (inputValue, path) =>
+        path.some(option => option.label.toLowerCase().indexOf(inputValue.toLowerCase()) > -1);
+    
+    const refreshData = () => {
+        if (location.name) {
+            loadAirportPrograms(location.name).then(r => setTargetAirportList(r)).catch(e => console.log(e))
+        }
+    }
+    
+    // 机场搜索面板
+    const renderSearchPanel = () => (
+        <Card
+            title={
+                <Space>
+                    <SearchOutlined />
+                    <span>机场搜索</span>
+                </Space>
+            }
+            style={{
+                height: "100%",
+                borderRadius: 0,
+                border: 'none',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+            }}
+            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)' }}
+        >
+            <Space direction="vertical" style={{ width: "100%" }} size="large">
+                <div>
+                    <Text type="secondary" style={{ fontSize: '12px' }}>
+                        选择目标机场进行定位和航线加载
+                    </Text>
+                </div>
+                
+                <Cascader
+                    options={airportOptions}
+                    onChange={cascaderChange}
+                    showSearch={{ filter }}
+                    displayRender={labels => labels[labels.length - 1]}
+                    placeholder="请选择机场"
+                    style={{ width: "100%" }}
+                    size="large"
+                />
+                
+                <Button 
+                    type="primary" 
+                    icon={<EnvironmentOutlined />}
+                    onClick={locateAirport}
+                    size="large"
+                    style={{ width: "100%" }}
+                >
+                    定位机场
+                </Button>
+                
+
+                
+                <div style={{ background: '#f5f5f5', padding: '12px', borderRadius: '6px' }}>
+                    <Space direction="vertical" style={{ width: "100%" }} size="small">
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>当前位置:</Text>
+                            <Text>{location.name}</Text>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>经度:</Text>
+                            <Text>{location.lon.toFixed(6)}</Text>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>纬度:</Text>
+                            <Text>{location.lat.toFixed(6)}</Text>
+                        </div>
+                    </Space>
+                </div>
+            </Space>
+        </Card>
+    );
+    
+    // 航线选择面板
+    const renderRoutePanel = () => (
+        <Card
+            title={
+                <Space>
+                    <ImportOutlined />
+                    <span>航线选择</span>
+                </Space>
+            }
+            style={{
+                height: "100%",
+                borderRadius: 0,
+                border: 'none',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+            }}
+            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' }}
+        >
+            <Space direction="vertical" style={{ width: "100%" }} size="middle">
+                <div>
+                    <Text type="secondary" style={{ fontSize: '12px' }}>
+                        选择可用的航线文件进行导入
+                    </Text>
+                </div>
+                
+                <Table
+                    columns={airportColumns}
+                    dataSource={targetAirportList}
+                    size="small"
+                    pagination={false}
+                    scroll={{ y: 400 }}
+                    style={{ marginBottom: '16px' }}
+                />
+                
+                <Space style={{ width: "100%" }}>
+                    <Button 
+                        type="primary"
+                        icon={<ImportOutlined />}
+                        onClick={importFlightRoute}
+                        disabled={!routeFile}
+                        style={{ flex: 1 }}
+                    >
+                        导入航线
+                    </Button>
+                    <Button 
+                        icon={<SyncOutlined />}
+                        onClick={refreshData}
+                        title="刷新航线列表"
+                    >
+                        刷新
+                    </Button>
+                </Space>
+            </Space>
+        </Card>
+    );
+    
+    // 航线信息面板
+    const renderInfoPanel = () => (
+        <Card
+            title={
+                <Space>
+                    <InfoCircleOutlined />
+                    <span>航线信息</span>
+                </Space>
+            }
+            style={{
+                height: "100%",
+                borderRadius: 0,
+                border: 'none',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+            }}
+            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' }}
+        >
+            <Space direction="vertical" style={{ width: "100%" }} size="middle">
+                <div>
+                    <Text type="secondary" style={{ fontSize: '12px' }}>
+                        当前导入的航线详细信息
+                    </Text>
+                </div>
+
+                <div style={{ background: '#f5f5f5', padding: '12px', borderRadius: '6px' }}>
+                    <Space direction="vertical" style={{ width: "100%" }} size="small">
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>航线名称:</Text>
+                            <Text>{routeFile || '未选择'}</Text>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>起始机场:</Text>
+                            <Text>{location.name}</Text>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <Text strong>航点数量:</Text>
+                            <Badge count={targetAirportList.length} showZero />
+                        </div>
+                    </Space>
+                </div>
+
+                <Table
+                    columns={[
+                        {
+                            title: '序号',
+                            dataIndex: 'index',
+                            key: 'index',
+                            width: 60,
+                            render: (_, __, index) => index + 1
+                        },
+                        {
+                            title: '航点名称',
+                            dataIndex: 'name',
+                            key: 'name',
+                            ellipsis: true
+                        },
+                        {
+                            title: '类型',
+                            dataIndex: 'type',
+                            key: 'type',
+                            width: 80,
+                            render: () => '航点'
+                        }
+                    ]}
+                    dataSource={targetAirportList}
+                    size="small"
+                    pagination={{ pageSize: 8, size: 'small' }}
+                    scroll={{ y: 300 }}
+                />
+            </Space>
+        </Card>
+    );
+    
+    // 飞行控制面板
+    const renderControlPanel = () => (
+        <Card
+            title={
+                <Space>
+                    <PlayCircleOutlined />
+                    <span>飞行控制</span>
+                </Space>
+            }
+            style={{
+                height: "100%",
+                borderRadius: 0,
+                border: 'none',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+            }}
+            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)' }}
+        >
+            <Space direction="vertical" style={{width: "100%"}} size="large">
+                <div>
+                    <Text type="secondary" style={{fontSize: '12px', display: 'block', marginBottom: '12px'}}>
+                        调整模拟飞行的速度倍率
+                    </Text>
+                    <Slider
+                        defaultValue={30}
+                        min={1}
+                        max={100}
+                        marks={{
+                            1: '1x',
+                            30: '30x',
+                            100: '100x'
+                        }}
+                        onChange={value => {
+                            dispatch(setFlightSpeed(value))
+                        }}
+                        style={{width: "90%"}}
+                    />
+                </div>
+                <div>
+                    <Text type="secondary" style={{fontSize: '12px'}}>
+                        控制飞行模拟和相机追踪
+                    </Text>
+                </div>
+
+                <Space direction="vertical" style={{width: "100%"}} size="middle">
+                    <Flex gap="middle">
+                        <Button
+                            type={shouldFly ? "danger" : "primary"}
+                            icon={shouldFly ? <PauseCircleOutlined/> : <PlayCircleOutlined/>}
+                            onClick={startSimulation}
+                            size="large"
+                            style={{width: "100%"}}
+                        >
+                            {shouldFly ? '停止模拟' : "开始模拟"}
+                        </Button>
+
+                        <Button
+                            type={trackedPlane ? "default" : "primary"}
+                            icon={<EyeOutlined/>}
+                            onClick={(e) => {
+                                dispatch(trackPlane())
+                            }}
+                            size="large"
+                            style={{width: "100%"}}
+                        >
+                            {trackedPlane ? '停止追踪' : '开始追踪'}
+                        </Button>
+                    </Flex>
+                    <Flex gap="middle">
+                    <Button
+                        icon={<ReloadOutlined/>}
+                        onClick={(e) => {
+                            dispatch(resetPlane())
+                        }}
+                        size="large"
+                        style={{width: "100%"}}
+                    >
+                        重置飞机
+                    </Button>
+<Button
+    size="large"
+    style={{width: "100%"}}>
+    显示航线
+</Button>
+                    </Flex>
+                </Space>
+
+                <Divider/>
+
+
+            </Space>
+        </Card>
+    );
+
+    const renderContent = () => {
+        switch (mode) {
+            case 'search':
+                return renderSearchPanel();
+            case 'route':
+                return renderRoutePanel();
+            case 'info':
+                return renderInfoPanel();
+            case 'control':
+                return renderControlPanel();
+            default:
+                return renderSearchPanel();
+        }
+    };
 
     return (
         <>
             {contextHolder}
-                    <Splitter layout="vertical" style={{height:"100%"}}>
-                        <Splitter.Panel style={{flex:1}}>
-                            <Cascader
-                                options={airportOptions}
-                                onChange={cascaderChange}
-                                displayRender={labels => labels[labels.length - 1]}
-                                style={{ width: "100%"}}
-                            />
-                            <Button onClick={locateAirport}>定位机场</Button>
-                        </Splitter.Panel>
-
-                        <Splitter.Panel style={{flex:1}}>
-                            <Table
-                                columns={airportColumns}
-                                dataSource={targetAirportList}
-                            />
-                            <Button onClick={importFlightRoute}>导入文件</Button>
-                        </Splitter.Panel>
-                        <Splitter.Panel style={{flex:1}}>
-                            <Button onClick={startSimulation}>{shouldFly?'停止':"开始"}模拟</Button>
-                            <Button onClick={(e)=>{
-                                dispatch(trackPlane())
-                            }}>{trackedPlane?'停止':'开始'}追踪</Button>
-                            <Button onClick={(e)=>{
-                                dispatch(resetPlane())
-                            }}>重置</Button>
-                            <Slider defaultValue={30} onChange={value=>{
-                                dispatch(setFlightSpeed(value))
-                            }}/>
-                        </Splitter.Panel>
-                    </Splitter>
-
-
-
+            {renderContent()}
         </>
     );
 }
