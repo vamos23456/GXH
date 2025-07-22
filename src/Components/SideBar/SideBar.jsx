@@ -28,7 +28,7 @@ const highlightStyle = { background: '#e6f4ff' };
 
 const { Text,Title } = Typography;
 
-export default function SideBar({ mode = 'search' }){
+export default function SideBar({ mode = 'search' ,onModeChange}){
     const dispatch = useDispatch();
     const [messageApi, contextHolder] = message.useMessage();
     const shouldFly = useSelector(state=>state.flight.flightStart);
@@ -63,6 +63,10 @@ export default function SideBar({ mode = 'search' }){
     const locateAirport = ()=>{
        // messageApi.info("Locating Airport");
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));
+        if (onModeChange) {
+            onModeChange('route');
+        }
+
     }
     const importFlightRoute = ()=>{
         loadFlightRoute(location.name, routeFile).then(route =>{
@@ -70,6 +74,9 @@ export default function SideBar({ mode = 'search' }){
             console.log(route);
             dispatch(loadData(route))
             dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
+            if (onModeChange) {
+                onModeChange('control');
+            }
         }).catch(e=>{
             console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
             console.log(e);
@@ -375,14 +382,15 @@ export default function SideBar({ mode = 'search' }){
                         onClick={(e) => {
                             dispatch(resetPlane())
                         }}
-                        size="large"
-                        style={{width: "100%"}}
+                        size="middle"
+
                     >
                         重置飞机
                     </Button>
                         <Button onClick={(e)=>{
                             dispatch(showRoute())
-                        }}>{routeShown?'关闭':'开启'}航线</Button>
+                        }}
+                        size="middle">{routeShown?'关闭':'开启'}航线</Button>
                     </Flex>
                 </Space>
 
