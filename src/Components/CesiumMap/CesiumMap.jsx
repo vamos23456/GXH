@@ -2,6 +2,7 @@ import React, {useEffect, useMemo, useRef, useState} from "react"
 import {CameraFlyTo, Clock, Entity, ModelGraphics, PathGraphics, PointGraphics, PolylineGraphics, Viewer} from "resium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import {
+    ArcType,
     Cartesian3,
     Color,
     Ion,
@@ -81,6 +82,7 @@ export default function CesiumMap() {
           fullscreenButton={false}
           style={{width: "100%",height:"100%"}}
           trackedEntity={tracked?planeRef.current?.cesiumElement:undefined}
+
       >
 
           {/*<Entity position={tokyoPos} name="Tokyo" description="Hello Tokyo">*/}
@@ -95,6 +97,7 @@ export default function CesiumMap() {
           {points && routeShown&&(
               <Entity>
                   <PolylineGraphics
+                      arcType={ArcType.NONE}
                       positions={points}
                       width={3}
                       material={Color.CYAN}

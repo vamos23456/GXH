@@ -151,10 +151,10 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     const last = toCart(route.at(-1));
     addSegment(prev, last);
 
-    // interpolation for smoother VelocityOrientationProperty
+    //更改航线点之间的拟合,Linear和航线最
     posProp.setInterpolationOptions({
         interpolationDegree: 2,
-        interpolationAlgorithm: LinearApproximation
+        interpolationAlgorithm: HermitePolynomialApproximation
     });                                                       // :contentReference[oaicite:11]{index=11}
 
 
