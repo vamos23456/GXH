@@ -11,9 +11,9 @@ import {
     VelocityOrientationProperty
 } from "cesium";
 import {useDispatch, useSelector} from "react-redux";
-import {buildRouteSamples} from "../../util/RouteCompute";
-import {clearTarget} from "../../store/cameraMovingSlice";
-import {showRoute} from "../../store/flightSlice";
+import {buildRouteSamples} from "@/util/RouteCompute";
+import {clearTarget} from "@/store/cameraMovingSlice";
+
 
 Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_TOKEN
 export default function CesiumMap() {
