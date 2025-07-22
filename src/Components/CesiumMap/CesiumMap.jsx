@@ -11,7 +11,7 @@ import {
     VelocityOrientationProperty
 } from "cesium";
 import {useDispatch, useSelector} from "react-redux";
-import {buildRouteSamples} from "../../util/RouteCompute";
+import {buildRouteSamples, makeVelocityWithBank} from "../../util/RouteCompute";
 import {clearTarget} from "../../store/cameraMovingSlice";
 import {showRoute} from "../../store/flightSlice";
 
@@ -47,12 +47,16 @@ export default function CesiumMap() {
     const planeRef = useRef(null)
     const tracked = useSelector(state=>state.camera.trackedPlane);
 
-    const { posProp,orientProp ,resPt:points, stop: flightStopTime } = useMemo(() => {
+    const { posProp ,resPt:points, stop: flightStopTime } = useMemo(() => {
         if (!Array.isArray(flightRoute) || flightRoute.length === 0) return {};
         setShouldMoveCamera(true);
         return buildRouteSamples(flightRoute, flightStartTime, 250);
     }, [flightRoute, flightStartTime]);
 
+    const orientProp = useMemo(() => {
+        if (!posProp) return undefined;
+        return makeVelocityWithBank(posProp);   // ← 用上面这个
+    }, [posProp]);
 
     const destination = useMemo(
         () =>

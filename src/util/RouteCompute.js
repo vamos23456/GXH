@@ -1,15 +1,13 @@
 import {
     Cartesian3,
+    HeadingPitchRoll,
+    JulianDate,
+    Math as CMath,
     Matrix3,
     Quaternion,
     SampledPositionProperty,
-    JulianDate,
-    Math as CesiumMath,
-    Cartographic,
-    HeadingPitchRoll,
-    SampledProperty,
-    EllipsoidGeodesic,
-    Transforms, VelocityOrientationProperty,
+    VelocityOrientationProperty,
+    CallbackProperty, LagrangePolynomialApproximation
 } from "cesium";
 
 /**
@@ -54,8 +52,6 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     // ── walk through waypoints ───────────────────────────────────────────────
     let prev = toCart(route[0]);
     pushPoint(prev);
-
-
     for (let i = 1; i < route.length - 1; ++i) {
 
         const O = toCart(route[i]);          // pivot
@@ -157,7 +153,7 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     // interpolation for smoother VelocityOrientationProperty
     posProp.setInterpolationOptions({
         interpolationDegree: 2,
-        interpolationAlgorithm: CesiumMath.LAGRANGE_POLYNOMIAL_APPROXIMATION
+        interpolationAlgorithm: LagrangePolynomialApproximation
     });                                                       // :contentReference[oaicite:11]{index=11}
 
 
@@ -168,89 +164,71 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     console.log(resPt);
     return {
         posProp,
-        orientProp: new VelocityOrientationProperty(posProp),
+        //orientProp: new VelocityOrientationProperty(posProp),
         resPt,
         stop: JulianDate.addSeconds(start, tAccum, new JulianDate())   // :contentReference[oaicite:12]{index=12}
     };
 }
 
 
-// ─────────────────────────────────────────────────────────────
-// ① 独立函数：根据路径点生成“固定 15°”滚转的 SampledProperty<Quaternion>
 /**
- * @param {Cartesian3[]} pts             路径采样点（ECEF）
- * @param {JulianDate}   start           第一点对应的时间
- * @param {number}       speedMps        估算空速 (m/s) – 用于计算采样时间间隔
- * @param {number}       bankDeg         固定滚转角，默认 15°
- * @param {number}       minDeltaDeg     航向差阈值，小于视作直飞
- * @returns {SampledProperty<Quaternion>}
+ * velocity + 固定 15° 滚转
+ * @param posProp SampledPositionProperty (已有)
  */
-export function buildFixedBankOrientation(
-    pts,
-    start,
-    speedMps = 250,
-    bankDeg = 15,
-    minDeltaDeg = 1
-) {
-    const orientProp = new VelocityOrientationProperty();
-    if (pts.length < 2) return orientProp;
+export function makeVelocityWithBank(posProp) {
+    const velOrient   = new VelocityOrientationProperty(posProp);
 
-    const bankRad      = CesiumMath.toRadians(bankDeg);
-    const minDeltaRad  = CesiumMath.toRadians(minDeltaDeg);
-    let prevHd         = undefined;
-    let cursorTime     = JulianDate.clone(start);
+    const scratchQuat = new Quaternion();
+    const scratchAxis = new Cartesian3();
+    const scratchHPR  = new HeadingPitchRoll();
+    const scratchMat3 = new Matrix3();        // ← 临时旋转矩阵
 
-    // 逐段计算 heading / pitch / roll → quaternion
-    for (let i = 0; i < pts.length - 1; ++i) {
-        const pA   = pts[i];
-        const pB   = pts[i + 1];
+    const MAX_BANK  = CMath.toRadians(50);
+    const RATE_TH   = CMath.toRadians(0.2);   // 0.2 °/s 判定在转弯
+    const SMOOTH_K  = 0.12;
 
-        // ---------- Heading (方位角) ----------
-        const geo  = new EllipsoidGeodesic(
-            Cartographic.fromCartesian(pA),
-            Cartographic.fromCartesian(pB)
-        );
-        let hd = geo.startHeading;                     // (-π, π]
+    let prevTime, prevHeading = 0, prevBank = 0;
 
-        // ---------- Pitch (俯仰角) ----------
-        const horizDist = geo.surfaceDistance;         // 地表水平距离
-        const vertDiff  = Cartesian3.magnitude(pB) - Cartesian3.magnitude(pA);
-        const pitch     = Math.atan2(vertDiff, horizDist); // 上坡为正
+    return new CallbackProperty((time, result) => {
 
-        // ---------- Roll (滚转角) ----------
-        let roll = 0;
-        if (prevHd !== undefined) {
-            const dH = CesiumMath.negativePiToPi(hd - prevHd);
-            if (Math.abs(dH) >= minDeltaRad) {
-                roll = dH > 0 ? +bankRad : -bankRad;   // 右转 / 左转
+        // ① 基准姿态（机头沿速度向量）
+        const qBase = velOrient.getValue(time, scratchQuat);
+        if (!qBase) return result;
+
+        // ② 当前航向，算转弯速率
+        HeadingPitchRoll.fromQuaternion(qBase, scratchHPR);
+        const heading = scratchHPR.heading;
+
+        let targetBank = 0;
+        if (prevTime) {
+            const dt = JulianDate.secondsDifference(time, prevTime);
+            const dH = CMath.negativePiToPi(heading - prevHeading);
+            const rate = Math.abs(dH) / dt;      // rad/s
+
+            if (rate > RATE_TH) {
+                targetBank = dH > 0 ?  MAX_BANK : -MAX_BANK; // 右/左转
             }
         }
-        prevHd = hd;
 
-        // ---------- Quaternion ----------
-        const quat = Transforms.headingPitchRollQuaternion(
-            pA,
-            new HeadingPitchRoll(hd, pitch, roll)
-        );
-        orientProp.addSample(cursorTime, quat);
+        // ③ 平滑插值 bank 角
+        const bank = CMath.lerp(prevBank, targetBank, SMOOTH_K);
 
-        // ---------- 时间推进 ----------
-        const segLen = Cartesian3.distance(pA, pB);
-        cursorTime   = JulianDate.addSeconds(cursorTime, segLen / speedMps, new JulianDate());
-    }
+        prevTime    = time;
+        prevHeading = heading;
+        prevBank    = bank;
 
-    // 为最后一点补一个无滚转样本，避免尾部倾斜
-    const lastQuat = Transforms.headingPitchRollQuaternion(
-        pts.at(-1),
-        new HeadingPitchRoll(prevHd ?? 0, 0, 0)
-    );
-    orientProp.addSample(cursorTime, lastQuat);
+        if (Math.abs(bank) < 1e-6) {
+            return Quaternion.clone(qBase, result || new Quaternion());
+        }
 
-    orientProp.setInterpolationOptions({
-        interpolationDegree: 1,
-        interpolationAlgorithm: CesiumMath.LAGRANGE_POLYNOMIAL_APPROXIMATION,
-    });
+        // ④ 机体前向轴 = qBase ⋅ (1,0,0)
+        Matrix3.fromQuaternion(qBase, scratchMat3);                 // :contentReference[oaicite:0]{index=0}
+        Matrix3.multiplyByVector(scratchMat3, Cartesian3.UNIT_X, scratchAxis); // :contentReference[oaicite:1]{index=1}
+        Cartesian3.normalize(scratchAxis, scratchAxis);
 
-    return orientProp;
+        // ⑤ 在前向轴上加滚转，再叠乘
+        const qBank = Quaternion.fromAxisAngle(scratchAxis, bank);
+        return Quaternion.multiply(qBank, qBase, result || new Quaternion());
+
+    }, false); // 每帧重算
 }
-// ─────────────────────────────────────────────────────────────
