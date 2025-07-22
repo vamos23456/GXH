@@ -32,7 +32,7 @@ function App() {
                 gap: '12px',
                 zIndex: 1000,
                 borderRight: '1px solid #d9d9d9',
-                transition: 'width 0.3s ease',
+
                 overflow: 'hidden'
             }}>
                 <NavBar

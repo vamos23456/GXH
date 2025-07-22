@@ -1,0 +1,75 @@
+import { Button, Tooltip } from "antd";
+import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined} from "@ant-design/icons";
+import { useState } from "react";
+
+export default function NavBar({ onModeChange,expanded, onToggleExpand  }) {
+    const [activeMode, setActiveMode] = useState('search');
+    
+    const handleModeChange = (mode) => {
+        setActiveMode(mode);
+        onModeChange(mode);
+    };
+    const menuItems = [
+        { key: 'search', icon: <SearchOutlined />, title: '机场搜索' },
+        { key: 'route', icon: <ImportOutlined />, title: '航线选择' },
+        { key: 'info', icon: <InfoCircleOutlined />, title: '航线信息' },
+        { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' }
+    ];
+
+    return (
+        <>
+            {/* 展开/收起按钮 */}
+            <Button
+                icon={<MenuOutlined />}
+                onClick={onToggleExpand}
+                style={{
+                    width: '40px',
+                    height: '40px',
+                    marginBottom: '2px',
+                    marginRight:'5px',
+
+                }}
+                shape="circle"
+            />
+
+            {/* 功能按钮 */}
+            {menuItems.map(item => (
+                <div key={item.key} style={{ width: '100%', paddingLeft: expanded ? '10px' : '0' }}>
+                    {expanded ? (
+
+                        <Button
+                            type={activeMode === item.key ? 'primary' : 'default'}
+                            icon={item.icon}
+                            onClick={() => handleModeChange(item.key)}
+                            style={{
+                                width: '180px',
+                                height: '40px',
+                                textAlign: 'left',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px'
+                            }}
+                        >
+                            {item.title}
+                        </Button>
+                    ) : (
+                        <Tooltip title={item.title} placement="right">
+                            <Button
+                                type={activeMode === item.key ? 'primary' : 'default'}
+                                icon={item.icon}
+                                onClick={() => handleModeChange(item.key)}
+                                style={{
+                                    width: '40px',
+                                    height: '40px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    marginLeft:'7px'
+                                }}
+                                shape="circle"
+                            />
+                        </Tooltip>
+                    )}
+                </div>))}
+        </>
+    );
+}
