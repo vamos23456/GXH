@@ -111,8 +111,6 @@ export default function CesiumMap() {
                   id="plane"
                   ref={planeRef}
                   position={posProp}
-                  availability={new TimeIntervalCollection([new TimeInterval({start:flightStartTime,stop:flightStopTime})])}
-                  // orientation={new VelocityOrientationProperty(posProp)}
                     orientation={orientProp}
               >
                   <PathGraphics
