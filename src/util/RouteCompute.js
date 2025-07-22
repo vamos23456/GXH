@@ -7,7 +7,7 @@ import {
     Quaternion,
     SampledPositionProperty,
     VelocityOrientationProperty,
-    CallbackProperty, LagrangePolynomialApproximation
+    CallbackProperty, LagrangePolynomialApproximation, LinearApproximation, HermitePolynomialApproximation
 } from "cesium";
 import * as Cesium from "cesium";
 
@@ -154,7 +154,7 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     // interpolation for smoother VelocityOrientationProperty
     posProp.setInterpolationOptions({
         interpolationDegree: 2,
-        interpolationAlgorithm: LagrangePolynomialApproximation
+        interpolationAlgorithm: LinearApproximation
     });                                                       // :contentReference[oaicite:11]{index=11}
 
 
@@ -187,7 +187,7 @@ export function makeVelocityWithBank(posProp) {
     const posScratch = new Cartesian3();
 
     // — 常量 —
-    const MAX_BANK   = CMath.toRadians(15);      // ±15°
+    const MAX_BANK   = CMath.toRadians(25);      // ±15°
     const LOOK_DT    = 3;                        // 预判 3 s
     const MAX_DELTA  = CMath.toRadians(15);      // 未来 3 s 需转 ≥15° ⇒ 满 bank
     const DELTA_TH   = CMath.toRadians(0.2);     // 小于 0.2° 忽略，防抖

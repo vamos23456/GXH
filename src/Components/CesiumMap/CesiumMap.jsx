@@ -123,7 +123,7 @@ export default function CesiumMap() {
                   <ModelGraphics
                   uri={`${process.env.PUBLIC_URL || ""}/data/model/Cesium_Air.glb`}
                   clampAnimations={true}
-                  scale={100}
+                  scale={1}
                   >
                   </ModelGraphics>
               </Entity>

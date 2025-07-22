@@ -332,12 +332,12 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                         调整模拟飞行的速度倍率
                     </Text>
                     <Slider
-                        defaultValue={30}
+                        defaultValue={1}
                         min={1}
                         max={100}
                         marks={{
                             1: '1x',
-                            30: '30x',
+                            50: '50x',
                             100: '100x'
                         }}
                         onChange={value => {

@@ -4,7 +4,7 @@ const flightInitialState = {
     routePoints:[],
     flightStart:false,
     showRoute:true,
-    flightSpeed:30,
+    flightSpeed:1,
     reset:0,
 }
 
