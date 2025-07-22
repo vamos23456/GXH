@@ -9,6 +9,7 @@ import {
     VelocityOrientationProperty,
     CallbackProperty, LagrangePolynomialApproximation
 } from "cesium";
+import * as Cesium from "cesium";
 
 /**
  * 根据路线点与速度生成 SampledPositionProperty （3 km 转弯圆弧版）
@@ -170,65 +171,86 @@ export function buildRouteSamples(route, start, speedMps = 250) {
     };
 }
 
-
-/**
- * velocity + 固定 15° 滚转
- * @param posProp SampledPositionProperty (已有)
+/*
+ * 给实体自动叠加“提前压弯 / 提前拉平”的渐入渐出滚转
+ * @param {SampledPositionProperty} posProp  – 轨迹位置属性
+ * @returns {CallbackProperty}               – 绑定 entity.orientation
  */
 export function makeVelocityWithBank(posProp) {
-    const velOrient   = new VelocityOrientationProperty(posProp);
+    const velOrient = new VelocityOrientationProperty(posProp);
 
-    const scratchQuat = new Quaternion();
-    const scratchAxis = new Cartesian3();
-    const scratchHPR  = new HeadingPitchRoll();
-    const scratchMat3 = new Matrix3();        // ← 临时旋转矩阵
+    // — scratch 变量 —
+    const qScratch   = new Quaternion();
+    const hprScratch = new HeadingPitchRoll();
+    const matScratch = new Matrix3();
+    const axisScratch= new Cartesian3();
+    const posScratch = new Cartesian3();
 
-    const MAX_BANK  = CMath.toRadians(50);
-    const RATE_TH   = CMath.toRadians(0.2);   // 0.2 °/s 判定在转弯
-    const SMOOTH_K  = 0.12;
+    // — 常量 —
+    const MAX_BANK   = CMath.toRadians(15);      // ±15°
+    const LOOK_DT    = 3;                        // 预判 3 s
+    const MAX_DELTA  = CMath.toRadians(15);      // 未来 3 s 需转 ≥15° ⇒ 满 bank
+    const DELTA_TH   = CMath.toRadians(0.2);     // 小于 0.2° 忽略，防抖
+    const SMOOTH_K   = 0.12;                     // 插值系数 0–1
 
-    let prevTime, prevHeading = 0, prevBank = 0;
+    // — 历史 —
+    let prevBank = 0;
 
     return new CallbackProperty((time, result) => {
 
-        // ① 基准姿态（机头沿速度向量）
-        const qBase = velOrient.getValue(time, scratchQuat);
+        /* ① 当前基准姿态 (机头 = 速度方向) */
+        const qBase = velOrient.getValue(time, qScratch);
         if (!qBase) return result;
 
-        // ② 当前航向，算转弯速率
-        HeadingPitchRoll.fromQuaternion(qBase, scratchHPR);
-        const heading = scratchHPR.heading;
+        /* ② 提取当前 heading */
+        HeadingPitchRoll.fromQuaternion(qBase, hprScratch);
+        const headingNow = hprScratch.heading;
+
+        /* ③ 取未来 / 过去 LOOK_DT 秒的 heading，若超出时间范围则回退到当前 */
+        function headingAt(t) {
+            const q = velOrient.getValue(t, new Quaternion());
+            if (!q) return headingNow;
+            HeadingPitchRoll.fromQuaternion(q, hprScratch);
+            return hprScratch.heading;
+        }
+
+        const headingFwd  = headingAt(JulianDate.addSeconds(time,  LOOK_DT, new JulianDate()));
+        const headingBack = headingAt(JulianDate.addSeconds(time, -LOOK_DT, new JulianDate()));
+
+        /* ④ 未来 / 过去 航向差（取较大者决定 bank） */
+        const dHf = CMath.negativePiToPi(headingFwd  - headingNow);
+        const dHb = CMath.negativePiToPi(headingNow - headingBack);
+
+        const absF = Math.abs(dHf);
+        const absB = Math.abs(dHb);
 
         let targetBank = 0;
-        if (prevTime) {
-            const dt = JulianDate.secondsDifference(time, prevTime);
-            const dH = CMath.negativePiToPi(heading - prevHeading);
-            const rate = Math.abs(dH) / dt;      // rad/s
 
-            if (rate > RATE_TH) {
-                targetBank = dH > 0 ?  MAX_BANK : -MAX_BANK; // 右/左转
+        if (absF > DELTA_TH || absB > DELTA_TH) {
+            const deltaAvg = 0.5 * (dHf + dHb);     // 两侧差值平均
+            const deltaAbs = Math.abs(deltaAvg);
+            if (deltaAbs > DELTA_TH) {
+                const tNorm = Cesium.Math.clamp(deltaAbs / MAX_DELTA, 0, 1);
+                const ease  = 0.5 * (1 - Math.cos(Math.PI * tNorm));
+                targetBank  = Math.sign(deltaAvg) * MAX_BANK * ease;
             }
         }
 
-        // ③ 平滑插值 bank 角
+        /* ⑥ 对 bank 做平滑插值，避免瞬跳 */
         const bank = CMath.lerp(prevBank, targetBank, SMOOTH_K);
+        prevBank   = bank;
 
-        prevTime    = time;
-        prevHeading = heading;
-        prevBank    = bank;
-
+        /* ⑦ bank≈0 直接返回基准四元数 */
         if (Math.abs(bank) < 1e-6) {
             return Quaternion.clone(qBase, result || new Quaternion());
         }
 
-        // ④ 机体前向轴 = qBase ⋅ (1,0,0)
-        Matrix3.fromQuaternion(qBase, scratchMat3);                 // :contentReference[oaicite:0]{index=0}
-        Matrix3.multiplyByVector(scratchMat3, Cartesian3.UNIT_X, scratchAxis); // :contentReference[oaicite:1]{index=1}
-        Cartesian3.normalize(scratchAxis, scratchAxis);
+        /* ⑧ 在机体前向轴上叠加滚转 */
+        Matrix3.fromQuaternion(qBase, matScratch);
+        Matrix3.multiplyByVector(matScratch, Cartesian3.UNIT_X, axisScratch);
+        Cartesian3.normalize(axisScratch, axisScratch);
 
-        // ⑤ 在前向轴上加滚转，再叠乘
-        const qBank = Quaternion.fromAxisAngle(scratchAxis, bank);
+        const qBank = Quaternion.fromAxisAngle(axisScratch, bank);
         return Quaternion.multiply(qBank, qBase, result || new Quaternion());
-
-    }, false); // 每帧重算
+    }, false);
 }
