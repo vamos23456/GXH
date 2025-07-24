@@ -1,9 +1,10 @@
 import {createSlice} from "@reduxjs/toolkit";
 
 const flightInitialState = {
-    routes:[],
+    routes:{},
     flightStart:false,
     showRoute:true,
+    displayRouteList:[],
     flightSpeed:1,
     reset:0,
 }
@@ -15,8 +16,8 @@ const flightSlice = createSlice({
         showRoute(state){
           state.showRoute = !state.showRoute;
         },
-        loadData(state,action){
-            state.routes.push(action.payload) ;
+        loadRouteData(state,action){
+            state.routes[action.payload.name] = action.payload.route ;
         },
         startFlight(state){
             state.flightStart=!state.flightStart;
@@ -27,17 +28,24 @@ const flightSlice = createSlice({
         setFlightSpeed(state,action){
             state.flightSpeed = action.payload;
         },
+        //清空
         clearData: ()=>flightInitialState,
+        //设置那些航线需要展示
+        setDisplayRouteList(state,action){
+            state.displayRouteList = action.payload;
+        }
+
     }
     },
 
 )
 
 
-export const {loadData,
+export const {loadRouteData,
     startFlight,
     setFlightSpeed,
     resetPlane,
-    showRoute
+    showRoute,
+    setDisplayRouteList,
 } = flightSlice.actions;
 export default flightSlice.reducer;

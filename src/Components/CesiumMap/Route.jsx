@@ -6,14 +6,15 @@ import {toCarts} from "@/util/RouteCompute";
 
 export default function Route(){
     const routes = useSelector(state => state.flight.routes)
+    const shouldDisplay = useSelector(state=>state.flight.displayRouteList)
     const routeShown = useSelector(state=>state.flight.showRoute);
     return (
         <>
             {
-                routeShown && routes &&(
-                    routes.map(
-                        ({name,route}, key) => {
-                        const carts = toCarts(route);
+                routeShown && shouldDisplay &&(
+                    shouldDisplay.map(
+                        ({name,key}) => {
+                        const carts = toCarts(routes[name]);
                         return (
                             <>
                             <Entity>

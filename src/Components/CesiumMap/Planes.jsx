@@ -30,7 +30,6 @@ export default function Planes({flightStartTime, routes, flights=[]}){
 
     return(
         flights.map(each=>{
-
             return (
                 <Entity
                // id=each.name

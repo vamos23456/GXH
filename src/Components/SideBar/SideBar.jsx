@@ -18,7 +18,14 @@ import {flyTo,} from "../../store/cameraMovingSlice";
 import { useState } from "react";
 import { useAirportOptions } from "../../store/airportsSlice";
 import {loadAirportPrograms, loadFlightRoute} from "../../util/Loader";
-import {loadData, setFlightSpeed, startFlight, resetPlane, showRoute} from "../../store/flightSlice";
+import {
+    loadRouteData,
+    setFlightSpeed,
+    startFlight,
+    resetPlane,
+    showRoute,
+    setDisplayRouteList
+} from "../../store/flightSlice";
 import {trackPlane} from "../../store/cameraMovingSlice";
 import {EnvironmentOutlined, SearchOutlined,ImportOutlined,ThunderboltOutlined,PlayCircleOutlined,ReloadOutlined,PauseCircleOutlined,EyeOutlined, InfoCircleOutlined, SyncOutlined } from "@ant-design/icons";
 
@@ -38,7 +45,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
     const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
 
     //设置目标机场获得的航线列表
-    const [targetAirportList, setTargetAirportList] = useState([]);
+    const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
 
     //航线文件(TODO:更新为列表,方便选择和同时加载多个routefile
     const [selectedRouteFile, setSelectedRouteFile] = useState([]);
@@ -96,30 +103,36 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
     //定位机场
     const locateAirport = ()=>{
        // messageApi.info("Locating Airport");
+
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));
-        if (onModeChange) {
-            onModeChange('route');
-        }
+        importFlightRoute();
+        // if (onModeChange) {
+        //     onModeChange('route');
+        // }
     }
 
     //加载所选机场所有的航线
     const importFlightRoute = ()=>{
-        selectedRouteFile.forEach((value,index)=>{
+        targetAirportRouteList.forEach((value,index)=>{
             loadFlightRoute(location.name, value.name).then(route =>{
-                //console.log("load successfully")
-                //console.log(route);
-                dispatch(loadData({name:value.name,route:route}))
-                if (onModeChange) {
-                    onModeChange('control');
-                }
+                dispatch(loadRouteData({name:value.name,route:route}))
+                // if (onModeChange) {
+                //     onModeChange('control');
+                // }
             }).catch(e=>{
-                console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
+               // console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
                 console.log(e);
             })
         })
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
+    }
 
-
+    const showFlights=()=>{
+        const send = [];
+        selectedRouteFile.forEach(value => {
+            send.push(value);
+        })
+        dispatch(setDisplayRouteList(send));
     }
 
     //开始模拟飞行
@@ -141,7 +154,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                 lat: selected.position.lat,
                 height: 10000,
             });
-            loadAirportPrograms(selected.value).then(r => setTargetAirportList(r)).catch(e =>{
+            loadAirportPrograms(selected.value).then(r => setTargetAirportRouteList(r)).catch(e =>{
                 console.log(e)
             })
         }
@@ -155,7 +168,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
     const refreshData = () => {
         if (location.name) {
             loadAirportPrograms(location.name).then(r =>
-                setTargetAirportList(r)
+                setTargetAirportRouteList(r)
             ).catch(e => console.log(e))
         }
     }
@@ -253,7 +266,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                 <Table
                     rowSelection={rowSelection}
                     columns={airportColumns}
-                    dataSource={targetAirportList}
+                    dataSource={targetAirportRouteList}
                     size="small"
                     pagination={false}
                     scroll={{ y: 400 }}
@@ -264,11 +277,11 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                     <Button
                         type="primary"
                         icon={<ImportOutlined />}
-                        onClick={importFlightRoute}
+                        onClick={showFlights}
                         disabled={!selectedRouteFile}
                         style={{ flex: 1 }}
                     >
-                        导入航线
+                        显示航线
                     </Button>
                     <Button
                         icon={<SyncOutlined />}
@@ -310,7 +323,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                     <Space direction="vertical" style={{ width: "100%" }} size="small">
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航线名称:</Text>
-                            <Text>{routeFile || '未选择'}</Text>
+                            {/*<Text>{routeFile || '未选择'}</Text>*/}
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>起始机场:</Text>
@@ -318,7 +331,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航点数量:</Text>
-                            <Badge count={targetAirportList.length} showZero />
+                            <Badge count={targetAirportRouteList.length} showZero />
                         </div>
                     </Space>
                 </div>
@@ -346,7 +359,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                             render: () => '航点'
                         }
                     ]}
-                    dataSource={targetAirportList}
+                    dataSource={targetAirportRouteList}
                     size="small"
                     pagination={{ pageSize: 8, size: 'small' }}
                     scroll={{ y: 300 }}

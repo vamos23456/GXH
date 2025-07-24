@@ -13,17 +13,17 @@ const {Header} = Layout
 function App() {
   const [sidebarMode, setSidebarMode] = useState('search');
   const [navExpanded, setNavExpanded] = useState(false);
-  
+
   return (
     <div className="App">
         <Layout className="Container">
             {/* 可展开的左侧功能导航栏 */}
-            <div style={{ 
+            <div style={{
                 position: 'fixed',
                 left: 0,
                 top: 0,
                 width: navExpanded ? '200px' : '60px',
-                height: '100vh', 
+                height: '100vh',
                 background: '#f5f5f5',
                 display: 'flex',
                 flexDirection: 'column',
@@ -36,24 +36,24 @@ function App() {
                 overflow: 'hidden'
             }}>
                 <NavBar
-                    onModeChange={setSidebarMode} 
+                    onModeChange={setSidebarMode}
                     expanded={navExpanded}
                     onToggleExpand={() => setNavExpanded(!navExpanded)}
                 />
             </div>
-            
+
             {/* 主要内容区域，左边留出导航栏空间 */}
-            <div style={{ 
-                marginLeft: navExpanded ? '200px' : '60px', 
+            <div style={{
+                marginLeft: navExpanded ? '200px' : '60px',
                 height: '100vh',
                 transition: 'margin-left 0.3s ease'
             }}>
                 <Splitter layout="vertical">
-                    <Splitter.Panel defaultSize="17%" min="10%" max="20%">
-                        <Header className="Header" style={{ padding: 0}}>
-                            <HeaderBar />
-                        </Header>
-                    </Splitter.Panel>
+                    {/*<Splitter.Panel defaultSize="17%" min="10%" max="20%">*/}
+                    {/*    <Header className="Header" style={{ padding: 0}}>*/}
+                    {/*        <HeaderBar />*/}
+                    {/*    </Header>*/}
+                    {/*</Splitter.Panel>*/}
                     <Splitter.Panel>
                         <Splitter
                             className="Dash"
