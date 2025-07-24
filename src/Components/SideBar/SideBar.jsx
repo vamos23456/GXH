@@ -60,6 +60,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
             }
         }
     ]
+
     const locateAirport = ()=>{
        // messageApi.info("Locating Airport");
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));

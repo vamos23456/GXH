@@ -32,13 +32,13 @@ function App() {
                 gap: '12px',
                 zIndex: 1000,
                 borderRight: '1px solid #d9d9d9',
-
                 overflow: 'hidden'
             }}>
                 <NavBar
                     onModeChange={setSidebarMode} 
                     expanded={navExpanded}
                     onToggleExpand={() => setNavExpanded(!navExpanded)}
+                    currentMode={sidebarMode}
                 />
             </div>
             
@@ -49,11 +49,7 @@ function App() {
                 transition: 'margin-left 0.3s ease'
             }}>
                 <Splitter layout="vertical">
-                    <Splitter.Panel defaultSize="17%" min="10%" max="20%">
-                        <Header className="Header" style={{ padding: 0}}>
-                            <HeaderBar />
-                        </Header>
-                    </Splitter.Panel>
+
                     <Splitter.Panel>
                         <Splitter
                             className="Dash"

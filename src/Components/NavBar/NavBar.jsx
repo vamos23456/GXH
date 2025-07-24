@@ -1,8 +1,8 @@
 import { Button, Tooltip } from "antd";
 import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined} from "@ant-design/icons";
-import { useState } from "react";
+import {useEffect, useState} from "react";
 
-export default function NavBar({ onModeChange,expanded, onToggleExpand  }) {
+export default function NavBar({ onModeChange,expanded, onToggleExpand,currentMode  }) {
     const [activeMode, setActiveMode] = useState('search');
     
     const handleModeChange = (mode) => {
@@ -15,7 +15,11 @@ export default function NavBar({ onModeChange,expanded, onToggleExpand  }) {
         { key: 'info', icon: <InfoCircleOutlined />, title: '航线信息' },
         { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' }
     ];
-
+    useEffect(() => {
+        if (currentMode) {
+            setActiveMode(currentMode);
+        }
+    }, [currentMode]);
     return (
         <>
             {/* 展开/收起按钮 */}
