@@ -1,7 +1,7 @@
 import {createSlice} from "@reduxjs/toolkit";
 
 const flightInitialState = {
-    routePoints:[],
+    routes:[],
     flightStart:false,
     showRoute:true,
     flightSpeed:1,
@@ -16,7 +16,7 @@ const flightSlice = createSlice({
           state.showRoute = !state.showRoute;
         },
         loadData(state,action){
-            state.routePoints = action.payload;
+            state.routes.push(action.payload) ;
         },
         startFlight(state){
             state.flightStart=!state.flightStart;

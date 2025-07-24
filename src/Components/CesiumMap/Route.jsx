@@ -1,0 +1,43 @@
+import {useSelector} from "react-redux";
+import {Entity, PointGraphics, PolylineGraphics} from "resium";
+import {ArcType, Color} from "cesium";
+import React, {useEffect} from "react";
+import {toCarts} from "@/util/RouteCompute";
+
+export default function Route(){
+    const routes = useSelector(state => state.flight.routes)
+    const routeShown = useSelector(state=>state.flight.showRoute);
+    return (
+        <>
+            {
+                routeShown && routes &&(
+                    routes.map(
+                        ({name,route}, key) => {
+                        const carts = toCarts(route);
+                        return (
+                            <>
+                            <Entity>
+                            <PolylineGraphics
+                                arcType={ArcType.NONE}
+                                positions={carts}
+                                width={3}
+                                material={Color.CYAN}
+                                followSurface={false}     // 不贴地，航路常用
+                            />
+                        </Entity>
+                                {
+                            carts.map((pos,i)=>{
+                            return (<Entity key={i} position={pos}>
+                                <PointGraphics pixelSize={3} color={Color.RED} />
+                            </Entity>)
+                            })
+                            }
+                            </>
+                        )
+                    }
+                    )
+                )
+            }
+            </>
+    )
+}

@@ -1,3 +1,11 @@
 [
-  {"name":"HKG_RNAV_BEKOL_1D_SID_RWY_25C.csv"}
+  {
+    "key": 0,
+    "name" :  "HKG_RNAV_BEKOL_1D_SID_RWY_25C.csv"
+  },
+  {
+    "key": 1,
+    "name" :  "HKG_ABBEY_RNP_Z_RWY_07R_APPROACH.csv"
+  }
+
 ]

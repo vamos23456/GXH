@@ -30,14 +30,46 @@ const { Text,Title } = Typography;
 
 export default function SideBar({ mode = 'search' ,onModeChange}){
     const dispatch = useDispatch();
-    const [messageApi, contextHolder] = message.useMessage();
+
+    //控制相机飞机是否起飞
     const shouldFly = useSelector(state=>state.flight.flightStart);
+
+    //设置相机指向
     const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
+
+    //设置目标机场获得的航线列表
     const [targetAirportList, setTargetAirportList] = useState([]);
-    const [routeFile, setRouteFile] = useState("");
+
+    //航线文件(TODO:更新为列表,方便选择和同时加载多个routefile
+    const [selectedRouteFile, setSelectedRouteFile] = useState([]);
+
+    //选中单元格
     const [selectedCell, setSelectedCell] = useState(null);
-    const trackedPlane = useSelector(state=>state.camera.trackedPlane)
-    const routeShown = useSelector(state=>state.flight.showRoute)
+
+    //飞机是否被跟踪
+    const trackedPlane = useSelector(state=>state.camera.trackedPlane);
+
+    //航路是否展示
+    const routeShown = useSelector(state=>state.flight.showRoute);
+
+    //选择列表选择的keys
+    const [selectedKeys, setSelectedKeys] = useState([]);
+
+    const rowSelection={
+        selectedRowKeys:selectedKeys,
+        onChange: (newSelectedRowKeys, selectedRows) => {
+            setSelectedKeys(newSelectedRowKeys)
+            setSelectedRouteFile(selectedRows);
+        },
+        onSelect: (record, selected, selectedRows) => {
+            console.log(record, selected, selectedRows);
+        },
+        onSelectAll: (selected, selectedRows, changeRows) => {
+            console.log(selected, selectedRows, changeRows);
+        },
+    }
+
+    //给Table展示所有文件用的
     const airportColumns = [
         {
             title: "Name",
@@ -49,10 +81,10 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
             onCell: record => {
                 const cellKey = `${record.key}-name`;
                 return {
-                    onClick: () => {
-                        setRouteFile(record.name)
-                        setSelectedCell(cellKey);
-                    },
+                    // onClick: () => {
+                    //     //setRouteFile(record.name)
+                    //     setSelectedCell(cellKey);
+                    // },
                     style: cellKey === selectedCell ? highlightStyle : {cursor: 'pointer'}
 
                 }
@@ -60,36 +92,45 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
             }
         }
     ]
+
+    //定位机场
     const locateAirport = ()=>{
        // messageApi.info("Locating Airport");
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));
         if (onModeChange) {
             onModeChange('route');
         }
-
     }
+
+    //加载所选机场所有的航线
     const importFlightRoute = ()=>{
-        loadFlightRoute(location.name, routeFile).then(route =>{
-            console.log("load successfully")
-            console.log(route);
-            dispatch(loadData(route))
-            dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
-            if (onModeChange) {
-                onModeChange('control');
-            }
-        }).catch(e=>{
-            console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
-            console.log(e);
+        selectedRouteFile.forEach((value,index)=>{
+            loadFlightRoute(location.name, value.name).then(route =>{
+                //console.log("load successfully")
+                //console.log(route);
+                dispatch(loadData({name:value.name,route:route}))
+                if (onModeChange) {
+                    onModeChange('control');
+                }
+            }).catch(e=>{
+                console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
+                console.log(e);
+            })
         })
+        dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
+
 
     }
 
+    //开始模拟飞行
     const startSimulation = () =>{
         dispatch(startFlight())
     }
 
     // Load airports once per render. This is the correct place to call the hook.
     const airportOptions = useAirportOptions();
+
+    //当选择改变时候
     const cascaderChange = value => {
         // Find the selected airport details from the `airportOptions` list.
         const [selected] = airportOptions.filter(o => o.value === value?.[0]);
@@ -106,12 +147,16 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
         }
 
     };
+
     const filter = (inputValue, path) =>
         path.some(option => option.label.toLowerCase().indexOf(inputValue.toLowerCase()) > -1);
 
+    //刷新
     const refreshData = () => {
         if (location.name) {
-            loadAirportPrograms(location.name).then(r => setTargetAirportList(r)).catch(e => console.log(e))
+            loadAirportPrograms(location.name).then(r =>
+                setTargetAirportList(r)
+            ).catch(e => console.log(e))
         }
     }
 
@@ -206,6 +251,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                 </div>
 
                 <Table
+                    rowSelection={rowSelection}
                     columns={airportColumns}
                     dataSource={targetAirportList}
                     size="small"
@@ -219,7 +265,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                         type="primary"
                         icon={<ImportOutlined />}
                         onClick={importFlightRoute}
-                        disabled={!routeFile}
+                        disabled={!selectedRouteFile}
                         style={{ flex: 1 }}
                     >
                         导入航线
@@ -418,7 +464,7 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
 
     return (
         <>
-            {contextHolder}
+            {/*{contextHolder}*/}
             {renderContent()}
         </>
     );

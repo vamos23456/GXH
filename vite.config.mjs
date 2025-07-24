@@ -11,15 +11,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
     plugins: [
         react(),
-        // ① 把 Cesium 静态文件复制到 dist/cesium
-        // viteStaticCopy({
-        //     targets: [
-        //         {
-        //             src: 'node_modules/cesium/Build/Cesium/**',
-        //             dest: 'cesium'
-        //         }
-        //     ]
-        // })
         cesium({ outputDir: 'Cesium' })
     ],
     // ② 告诉 Cesium 静态文件在哪里
