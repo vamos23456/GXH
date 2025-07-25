@@ -1,13 +1,14 @@
 /**
  * 基于实际数据的飞机噪音计算工具
- * 参考数据：起飞点(21.976932, 110.915682)噪音93.9dB，目标点(22.028822, 110.99609)噪音8.05dB
+ * 参考数据：起飞点(21.976932, 110.915682)噪音93.9dB，目标点(22.028822, 110.99609)噪音98.05dB
  */
 
 import {Cartesian3, Transforms, Math as CesiumMath, Cartographic, Matrix4} from "cesium";
 
 // 常量定义
 const REFERENCE_SOURCE = { lat: 21.976932, lon: 110.915682, alt: 0 };
-const REFERENCE_TARGET = { lat: 22.028822, lon: 110.99609, alt: 6000 };
+const FINAL_LENGHTH = 30000;
+const FINAL_HEIGHT=1800;
 const REFERENCE_SOURCE_NOISE = 93.9;
 const REFERENCE_TARGET_NOISE = 0;
 const DEFAULT_MAX_DISTANCE = 3000;
@@ -16,12 +17,13 @@ const NOISE_CIRCLE_STEPS = [500, 1000, 1500, 2000, 2500, 3000];
 
 // 预计算衰减系数
 const DECAY_COEFFICIENT = (() => {
-    const sourceCart = Cartesian3.fromDegrees(REFERENCE_SOURCE.lon, REFERENCE_SOURCE.lat, REFERENCE_SOURCE.alt);
-    const targetCart = Cartesian3.fromDegrees(REFERENCE_TARGET.lon, REFERENCE_TARGET.lat, REFERENCE_TARGET.alt);
-    const referenceDistance = Cartesian3.distance(sourceCart, targetCart);
-    const k = Math.log(1000) / referenceDistance;
-    
-    console.log(`参考3D距离: ${referenceDistance.toFixed(2)}m, 衰减系数: ${k.toFixed(8)}`);
+    // 飞机在1800m高度、水平距离30公里时噪音为0
+    // 使用3D距离：sqrt(30000^2 + 1800^2) ≈ 30054m
+    const distance3D = Math.sqrt(FINAL_LENGHTH * FINAL_LENGHTH + FINAL_HEIGHT * FINAL_HEIGHT);
+    // 线性衰减：0 = 93.9 - k * distance3D
+    // k = 93.9 / distance3D
+    const k = REFERENCE_SOURCE_NOISE / distance3D;
+    console.log(`衰减系数: ${k.toFixed(8)}, 3D距离: ${distance3D.toFixed(2)}m`);
     return k;
 })();
 
@@ -50,20 +52,25 @@ function calculateHorizontalDistance(pos1, pos2) {
 }
 
 /**
- * 根据实际数据计算飞机噪音强度
+ * 根据线性衰减模型计算飞机噪音强度
+ * @param {number} sourceNoise - 源噪音强度(dB)
+ * @param {Object} sourcePos - 源位置 {lon, lat, alt}
+ * @param {Object} targetPos - 目标位置 {lon, lat, alt}
+ * @returns {number} 目标位置的噪音强度(dB)
  */
 export function calculateRealisticPlaneNoise(sourceNoise, sourcePos, targetPos) {
+    // 参数验证
+    if (!sourcePos || !targetPos || sourceNoise <= 0) {
+        return 0;
+    }
+    
     const distance3D = calculate3DDistance(sourcePos, targetPos);
     
-    const noise = sourceNoise * Math.exp(-DECAY_COEFFICIENT * distance3D);
+    // 线性衰减公式：noise = sourceNoise - k * distance
+    const noise = sourceNoise - DECAY_COEFFICIENT * distance3D;
+    
+    // 确保噪音不为负值
     return Math.max(0, noise);
-}
-
-/**
- * 通用噪音计算函数
- */
-export function calculateNoiseAtTarget(takeoffPos, targetPos, takeoffNoise = REFERENCE_SOURCE_NOISE) {
-    return calculateRealisticPlaneNoise(takeoffNoise, takeoffPos, targetPos);
 }
 
 /**
@@ -190,14 +197,7 @@ function findNoiseContourDistance(planePos, planeCurrentNoise, angle, targetLeve
     return null;
 }
 
-/**
- * 测试函数
- */
-export function testNoiseCalculation() {
-    const calculatedNoise = calculateNoiseAtTarget(REFERENCE_SOURCE, REFERENCE_TARGET, REFERENCE_SOURCE_NOISE);
-    console.log(`计算结果: ${calculatedNoise.toFixed(2)}dB (期望: ${REFERENCE_TARGET_NOISE}dB)`);
-    return calculatedNoise;
-}
+
 
 // 导出工具函数
 export { calculateHorizontalDistance, calculate3DDistance };

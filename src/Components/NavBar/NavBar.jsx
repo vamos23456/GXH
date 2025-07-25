@@ -1,25 +1,26 @@
 import { Button, Tooltip } from "antd";
 import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined} from "@ant-design/icons";
-import {useEffect, useState} from "react";
+import {useDispatch, useSelector} from "react-redux";
+import {setActiveMode} from "../../store/flightSlice";
 
-export default function NavBar({ onModeChange,expanded, onToggleExpand,currentMode  }) {
-    const [activeMode, setActiveMode] = useState('search');
+export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
+    const dispatch = useDispatch();
+    const activeMode = useSelector(state => state.flight.activeMode);
     
     const handleModeChange = (mode) => {
-        setActiveMode(mode);
-        onModeChange(mode);
+        dispatch(setActiveMode(mode));
+        if (onModeChange) {
+            onModeChange(mode);
+        }
     };
+    
     const menuItems = [
         { key: 'search', icon: <SearchOutlined />, title: '机场搜索' },
         { key: 'route', icon: <ImportOutlined />, title: '航线选择' },
         { key: 'info', icon: <InfoCircleOutlined />, title: '航线信息' },
         { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' }
     ];
-    useEffect(() => {
-        if (currentMode) {
-            setActiveMode(currentMode);
-        }
-    }, [currentMode]);
+
     return (
         <>
             {/* 展开/收起按钮 */}
@@ -31,7 +32,6 @@ export default function NavBar({ onModeChange,expanded, onToggleExpand,currentMo
                     height: '40px',
                     marginBottom: '2px',
                     marginRight:'5px',
-
                 }}
                 shape="circle"
             />
@@ -40,7 +40,6 @@ export default function NavBar({ onModeChange,expanded, onToggleExpand,currentMo
             {menuItems.map(item => (
                 <div key={item.key} style={{ width: '100%', paddingLeft: expanded ? '10px' : '0' }}>
                     {expanded ? (
-
                         <Button
                             type={activeMode === item.key ? 'primary' : 'default'}
                             icon={item.icon}
@@ -73,7 +72,8 @@ export default function NavBar({ onModeChange,expanded, onToggleExpand,currentMo
                             />
                         </Tooltip>
                     )}
-                </div>))}
+                </div>
+            ))}
         </>
     );
 }
