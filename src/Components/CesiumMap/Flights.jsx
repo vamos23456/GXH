@@ -5,7 +5,7 @@ import {buildRouteSamples, makeVelocityWithBank} from "@/util/RouteCompute";
 import {useSelector} from "react-redux";
 
 
-export default function Planes({flightStartTime, routes, flights=[]}){
+export default function Flights({flightStartTime, routes, flights=[]}){
     const flightRoute = useSelector(state => state.flight.routes);
 
 

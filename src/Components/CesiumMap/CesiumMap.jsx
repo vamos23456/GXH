@@ -24,7 +24,7 @@ import {buildRouteSamples, makeVelocityWithBank} from "@/util/RouteCompute";
 import {clearTarget} from "@/store/cameraMovingSlice";
 import {showRoute} from "@/store/flightSlice";
 import Route from "@/Components/CesiumMap/Route";
-//import Planes from "@/Components/CesiumMap/Planes";
+//import Flights from "@/Components/CesiumMap/Flights";
 
 
 Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_TOKEN

@@ -460,6 +460,12 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
         </Card>
     );
 
+    //航班管理面板
+    const renderFlightControlPanel = () => (
+        <>
+
+        </>
+    )
     const renderContent = () => {
         switch (mode) {
             case 'search':
@@ -470,6 +476,8 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
                 return renderInfoPanel();
             case 'control':
                 return renderControlPanel();
+            case 'flights':
+                return
             default:
                 return renderSearchPanel();
         }
