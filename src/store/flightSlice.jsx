@@ -70,8 +70,7 @@ export const {loadRouteData,
     setActiveMode,
     setCurrentLocation,
     setRouteFile,
-    setAvailableRoutes
-
-    setDisplayRouteList,
+    setAvailableRoutes,
+    setDisplayRouteList
 } = flightSlice.actions;
 export default flightSlice.reducer;

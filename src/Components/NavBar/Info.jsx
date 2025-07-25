@@ -1,7 +1,7 @@
 
 import {Card, Space, Typography, Badge, Table} from "antd";
 import {InfoCircleOutlined} from "@ant-design/icons";
-import React from "react";
+import React, {useState} from "react";
 import {useSelector} from "react-redux";
 
 const {Text} = Typography;
@@ -11,6 +11,8 @@ export default function Info() {
     const routePoints = useSelector(state => state.flight.routePoints);
     const currentLocation = useSelector(state => state.flight.currentLocation);
     const routeFile = useSelector(state => state.flight.routeFile) || '未选择';
+    //设置目标机场获得的航线列表
+    const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
 
     return (
         <Card
@@ -39,15 +41,15 @@ export default function Info() {
                     <Space direction="vertical" style={{ width: "100%" }} size="small">
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航线名称:</Text>
-                            <Text>{routeFile}</Text>
+                            {/*<Text>{routeFile}</Text>*/}
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>起始机场:</Text>
-                            <Text>{currentLocation?.name || '未选择'}</Text>
+                            <Text>{location.name}</Text>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航点数量:</Text>
-                            <Badge count={routePoints?.length || 0} showZero />
+                            <Badge count={targetAirportRouteList.length} showZero />
                         </div>
                     </Space>
                 </div>
@@ -75,9 +77,9 @@ export default function Info() {
                             render: () => '航点'
                         }
                     ]}
-                    dataSource={routePoints || []}
+                    dataSource={targetAirportRouteList}
                     size="small"
-                    pagination={{ pageSize: 8, size: 'small' }}
+                    pagination={{pageSize: 8, size: 'small' }}
                     scroll={{ y: 300 }}
                 />
             </Space>

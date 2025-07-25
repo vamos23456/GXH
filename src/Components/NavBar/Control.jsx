@@ -12,8 +12,11 @@ export default function Control() {
     const dispatch = useDispatch();
     
     // 从 Redux 获取状态
-    const shouldFly = useSelector(state => state.flight.flightStart);
-    const trackedPlane = useSelector(state => state.camera.trackedPlane);
+    //控制相机飞机是否起飞
+    const shouldFly = useSelector(state=>state.flight.flightStart);
+    //飞机是否被跟踪
+    const trackedPlane = useSelector(state=>state.camera.trackedPlane);
+    //航路是否展示
     const routeShown = useSelector(state => state.flight.showRoute);
     const flightSpeed = useSelector(state => state.flight.flightSpeed);
 
@@ -67,7 +70,9 @@ export default function Control() {
                             50: '50x',
                             100: '100x'
                         }}
-                        onChange={handleSpeedChange}
+                        onChange={value => {
+                            dispatch(setFlightSpeed(value))
+                        }}
                         style={{width: "90%"}}
                     />
                 </div>
@@ -93,7 +98,9 @@ export default function Control() {
                         <Button
                             type={trackedPlane ? "default" : "primary"}
                             icon={<EyeOutlined/>}
-                            onClick={handleTrackPlane}
+                            onClick={(e) => {
+                                dispatch(trackPlane())
+                            }}
                             size="large"
                             style={{width: "100%"}}
                         >
@@ -104,14 +111,18 @@ export default function Control() {
                     <Flex gap="middle">
                         <Button
                             icon={<ReloadOutlined/>}
-                            onClick={handleResetPlane}
+                            onClick={(e) => {
+                                dispatch(resetPlane())
+                            }}
                             size="middle"
                         >
                             重置飞机
                         </Button>
                         
-                        <Button 
-                            onClick={handleShowRoute}
+                        <Button
+                            onClick={(e) => {
+                                dispatch(showRoute())
+                            }}
                             size="middle"
                         >
                             {routeShown ? '关闭' : '开启'}航线

@@ -1,10 +1,10 @@
 import {Button, Cascader, Space, Card, Typography} from "antd";
 import {EnvironmentOutlined, SearchOutlined} from "@ant-design/icons";
 import React, {useState} from "react";
-import {loadAirportPrograms} from "@/util/Loader";
+import {loadAirportPrograms, loadFlightRoute} from "@/util/Loader";
 import {useAirportOptions} from "@/store/airportsSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
-import {setActiveMode, setCurrentLocation, setAvailableRoutes} from "@/store/flightSlice";
+import {setActiveMode, setCurrentLocation, setAvailableRoutes, loadRouteData} from "@/store/flightSlice";
 import {useDispatch} from "react-redux";
 
 const {Text} = Typography;
@@ -12,22 +12,38 @@ const {Text} = Typography;
 export default function Search() {
     const dispatch = useDispatch();
     const airportOptions = useAirportOptions();
-    const [location, setLocation] = useState({
-        name: 'beijing',
-        lon: 116.407526,
-        lat: 39.904030,
-        height: 3000
-    });
+    const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
+    //设置相机指向
+    const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
     const [targetAirportList, setTargetAirportList] = useState([]);
 
-    const locateAirport = () => {
-        dispatch(flyTo({
-            lon: location.lon,
-            lat: location.lat,
-            height: location.height
-        }));
-        dispatch(setActiveMode('route'));
-    };
+
+    //定位机场
+    const locateAirport = ()=>{
+        // messageApi.info("Locating Airport");
+
+        dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));
+        importFlightRoute();
+        // if (onModeChange) {
+        //     onModeChange('route');
+        // }
+    }
+
+    //加载所选机场所有的航线
+    const importFlightRoute = ()=>{
+        targetAirportRouteList.forEach((value,index)=>{
+            loadFlightRoute(location.name, value.name).then(route =>{
+                dispatch(loadRouteData({name:value.name,route:route}))
+                // if (onModeChange) {
+                //     onModeChange('control');
+                // }
+            }).catch(e=>{
+                // console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
+                console.log(e);
+            })
+        })
+        dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
+    }
 
     const cascaderChange = value => {
         const [selected] = airportOptions.filter(o => o.value === value?.[0]);
