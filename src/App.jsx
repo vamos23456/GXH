@@ -5,13 +5,14 @@ import CesiumMap from "./Components/CesiumMap/CesiumMap.jsx"
 import {Layout,Splitter} from "antd";
 import HeaderBar from "./Components/HeaderBar/HeaderBar";
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 
 import NavBar from "@/Components/NavBar/NavBar";
 
 const {Header} = Layout
 
 function App() {
-  const [sidebarMode, setSidebarMode] = useState('search');
+  const sidebarMode = useSelector(state => state.flight.activeMode);
   const [navExpanded, setNavExpanded] = useState(false);
 
   return (
@@ -32,11 +33,9 @@ function App() {
                 gap: '12px',
                 zIndex: 1000,
                 borderRight: '1px solid #d9d9d9',
-
                 overflow: 'hidden'
             }}>
                 <NavBar
-                    onModeChange={setSidebarMode}
                     expanded={navExpanded}
                     onToggleExpand={() => setNavExpanded(!navExpanded)}
                 />
@@ -65,7 +64,7 @@ function App() {
                                 max="70%"
                                 collapsible
                             >
-                                <SideBar mode={sidebarMode} onModeChange={setSidebarMode} />
+                                <SideBar mode={sidebarMode} />
                             </Splitter.Panel>
                             <Splitter.Panel>
                                 <CesiumMap/>

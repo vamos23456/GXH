@@ -1,17 +1,5 @@
 import {
-    Button,
-    message,
-    Cascader,
-    Splitter,
-    List,
-    Table,
-    Slider,
-    Card,
-    Space,
-    Divider,
-    Typography,
-    Badge,
-    Flex, Tooltip
+    message
 } from "antd";
 import {useDispatch, useSelector} from "react-redux";
 import {flyTo,} from "../../store/cameraMovingSlice";
@@ -32,6 +20,11 @@ import {EnvironmentOutlined, SearchOutlined,ImportOutlined,ThunderboltOutlined,P
 
 
 const highlightStyle = { background: '#e6f4ff' };
+import {useSelector} from "react-redux";
+import Search from "../NavBar/Search";
+import Route from "../NavBar/Route";
+import Info from "../NavBar/Info";
+import Control from "../NavBar/Control";
 
 const { Text,Title } = Typography;
 
@@ -459,6 +452,8 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
             </Space>
         </Card>
     );
+export default function SideBar({ mode = 'search' }) {
+    const [messageApi, contextHolder] = message.useMessage();
 
     //航班管理面板
     const renderFlightControlPanel = () => (
@@ -469,17 +464,17 @@ export default function SideBar({ mode = 'search' ,onModeChange}){
     const renderContent = () => {
         switch (mode) {
             case 'search':
-                return renderSearchPanel();
+                return <Search />;
             case 'route':
-                return renderRoutePanel();
+                return <Route />;
             case 'info':
-                return renderInfoPanel();
+                return <Info />;
             case 'control':
-                return renderControlPanel();
+                return <Control />;
             case 'flights':
                 return
             default:
-                return renderSearchPanel();
+                return <Search />;
         }
     };
 
