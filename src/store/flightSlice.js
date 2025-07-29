@@ -62,7 +62,8 @@ const flightSlice = createSlice({
 )
 
 
-export const {loadRouteData,
+export const {
+    loadRouteData,
     startFlight,
     setFlightSpeed,
     resetPlane,

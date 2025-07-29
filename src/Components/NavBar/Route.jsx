@@ -2,18 +2,21 @@ import {Button, Space, Card, Typography, Table} from "antd";
 import {ImportOutlined, SyncOutlined} from "@ant-design/icons";
 import React, {useState} from "react";
 import {loadFlightRoute, loadAirportPrograms} from "@/util/Loader";
-import {loadData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
+import {loadRouteData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
 import {useDispatch, useSelector} from "react-redux";
 
 const {Text} = Typography;
 const highlightStyle = { background: '#e6f4ff' };
-//航线文件(TODO:更新为列表,方便选择和同时加载多个routefile
-const [selectedRouteFile, setSelectedRouteFile] = useState([]);
+
 export default function Route() {
     const dispatch = useDispatch();
-    //选中单元格
+    
+    // 将这个 useState 移到组件内部
+    const [selectedRouteFile, setSelectedRouteFile] = useState([]);
     const [selectedCell, setSelectedCell] = useState(null);
+    const [selectedKeys, setSelectedKeys] = useState([]);
+    
     // 从 Redux 获取状态
     const location = useSelector(state => state.flight.currentLocation) || {
         name: 'beijing',
@@ -22,10 +25,7 @@ export default function Route() {
         height: 3000
     };
     const routeFile = useSelector(state => state.flight.routeFile);
-    const targetAirportList = useSelector(state => state.flight.availableRoutes);
-//选择列表选择的keys
-    const [selectedKeys, setSelectedKeys] = useState([]);
-
+    const targetAirportList = useSelector(state => state.flight.availableRoutes); //选择列表选择的keys
     const rowSelection={
         selectedRowKeys:selectedKeys,
         onChange: (newSelectedRowKeys, selectedRows) => {
@@ -41,22 +41,7 @@ export default function Route() {
     }
 
 
-    const importFlightRoute = () => {
-        loadFlightRoute(location.name, routeFile).then(route => {
-            console.log("load successfully");
-            console.log(route);
-            dispatch(loadData(route));
-            dispatch(flyTo({
-                lon: location.lon,
-                lat: location.lat,
-                height: 100000
-            }));
-            dispatch(setActiveMode('control'));
-        }).catch(e => {
-            console.log(`${process.env.PUBLIC_URL || ""}/data/airports/${location.name}/route/${routeFile}`);
-            console.log(e);
-        });
-    };
+
 
     const refreshData = () => {
         if (location.name) {

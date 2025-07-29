@@ -57,7 +57,7 @@ export default function CesiumMap() {
     //按钮控制是否展示航迹
     //飞行速度设置
 
-    const routeShown = useSelector(state=>state.flight.showRoute);
+
     const flightSpeed = useSelector(state=>state.flight.flightSpeed);
 
     //重置飞行
