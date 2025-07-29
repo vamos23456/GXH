@@ -1,6 +1,6 @@
 import {Button, Cascader, Space, Card, Typography} from "antd";
 import {EnvironmentOutlined, SearchOutlined} from "@ant-design/icons";
-import React, {useState} from "react";
+import React from "react";
 import {loadAirportPrograms, loadFlightRoute} from "@/util/Loader";
 import {useAirportOptions} from "@/store/airportsSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
@@ -12,31 +12,22 @@ const {Text} = Typography;
 export default function Search() {
     const dispatch = useDispatch();
     const airportOptions = useAirportOptions();
-   // const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
-    //设置相机指向
-    const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
+    
+    // 从Redux获取状态
+    const location = useSelector(state => state.flight.currentLocation);
     const targetAirportRouteList = useSelector(state=>state.flight.availableRoutes)
 
     //定位机场
     const locateAirport = ()=>{
-        // messageApi.info("Locating Airport");
-
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:location.height}));
         importFlightRoute();
-        // if (onModeChange) {
-        //     onModeChange('route');
-        // }
     }
 
     //加载所选机场所有的航线
     const importFlightRoute = ()=>{
         targetAirportRouteList.forEach((value,index)=>{
             loadFlightRoute(location.name, value.name).then(route =>{
-
                 dispatch(loadRouteData({name:value.name,route:route}))
-                // if (onModeChange) {
-                //     onModeChange('control');
-                // }
             }).catch(()=>{})
         })
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
@@ -51,8 +42,7 @@ export default function Search() {
                 lat: selected.position.lat,
                 height: 10000,
             };
-            setLocation(newLocation);
-            // 同时更新 Redux 中的位置
+            // 直接更新 Redux 中的位置
             dispatch(setCurrentLocation(newLocation));
 
             loadAirportPrograms(selected.value)
@@ -81,7 +71,7 @@ export default function Search() {
                 border: 'none',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
             }}
-            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)' }}
+            styles={{ body: { padding: '16px', height: 'calc(100% - 57px)' } }}
         >
             <Space direction="vertical" style={{ width: "100%" }} size="large">
                 <div>

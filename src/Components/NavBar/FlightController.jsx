@@ -48,7 +48,7 @@ export default function FlightController(){
         <Card
             title={<Space><CloudUploadOutlined/><span>航班导入</span></Space>}
             style={{height:'100%',borderRadius:0,border:'none',boxShadow:'0 2px 8px rgba(0,0,0,0.1)'}}
-            bodyStyle={{padding:'16px',height:'calc(100% - 57px)',overflow:'auto'}}
+            styles={{ body: { padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' } }}
         >
             <Space direction="vertical" style={{width:'100%'}} size="middle">
                 <div>

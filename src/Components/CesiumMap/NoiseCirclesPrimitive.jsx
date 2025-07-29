@@ -28,7 +28,7 @@ export default function NoiseCirclesPrimitive({viewerRef, posProp, flightStartTi
             appearance: new PerInstanceColorAppearance({flat:true}),
             asynchronous: false
         });
-        console.log('[NoisePrimitive] add primitive for radii', radii);
+       // console.log('[NoisePrimitive] add primitive for radii', radii);
         primitiveRef.current = viewer.scene.primitives.add(prim);
 
         return ()=>{
@@ -59,4 +59,4 @@ export default function NoiseCirclesPrimitive({viewerRef, posProp, flightStartTi
     },[viewerRef,posProp,flightStartTime]);
 
     return null;
-} 
+}

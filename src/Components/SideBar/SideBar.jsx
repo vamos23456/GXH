@@ -6,7 +6,7 @@ import Route from "../NavBar/Route";
 import Info from "../NavBar/Info";
 import Control from "../NavBar/Control";
 import FlightController from "../NavBar/FlightController";
-
+import Performance from "../NavBar/Performance";
 
 
 
@@ -24,7 +24,9 @@ export default function SideBar({ mode = 'search' }) {
             case 'control':
                 return <Control />;
             case 'flights':
-                return <FlightController />
+                return <FlightController />;
+            case 'performance':
+                return <Performance />;
             default:
                 return <Search />;
         }

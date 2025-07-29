@@ -1,19 +1,15 @@
 import {Button, Space, Card, Typography, Table} from "antd";
 import {ImportOutlined, SyncOutlined} from "@ant-design/icons";
-import React, {useState, useMemo} from "react";
+import React, {useMemo} from "react";
 import {loadFlightRoute, loadAirportPrograms} from "@/util/Loader";
 import {loadRouteData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
 import {useDispatch, useSelector} from "react-redux";
 
 const {Text} = Typography;
-const highlightStyle = { background: '#e6f4ff' };
 
 export default function Route() {
     const dispatch = useDispatch();
-
-    // 本地不再维护选择状态，交由 Redux
-    const [selectedCell, setSelectedCell] = useState(null);
 
     // 从 Redux 获取状态
     const location = useSelector(state => state.flight.currentLocation) || {
@@ -22,7 +18,7 @@ export default function Route() {
         lat: 39.904030,
         height: 3000
     };
-    const targetAirportList = useSelector(state => state.flight.availableRoutes); //选择列表选择的keys
+    const targetAirportList = useSelector(state => state.flight.availableRoutes);
     const displayRouteList = useSelector(state => state.flight.displayRouteList);
 
     const selectedRowKeys = useMemo(() => displayRouteList.map(r => r.key), [displayRouteList]);
@@ -36,9 +32,6 @@ export default function Route() {
         onSelectAll: () => {},
     }
 
-
-
-
     const refreshData = () => {
         if (location.name) {
             loadAirportPrograms(location.name)
@@ -48,6 +41,7 @@ export default function Route() {
                 .catch(()=>{})
         }
     };
+    
     //给Table展示所有文件用的
     const airportColumns = [
         {
@@ -56,25 +50,22 @@ export default function Route() {
             key:'name',
             render:(value) =>{
                 return <a>{value}</a>
-            },
-            onCell: record => {
-                const cellKey = `${record.key}-name`;
-                return {
-                    // onClick: () => {
-                    //     //setRouteFile(record.name)
-                    //     setSelectedCell(cellKey);
-                    // },
-                    style: cellKey === selectedCell ? highlightStyle : {cursor: 'pointer'}
-
-                }
-
             }
         }
     ]
-    // 兼容旧按钮：点击时将当前已选行写回 redux（实际上已同步，可保留）
+    
+    // 点击时将当前已选行写回 redux（实际上已同步，可保留）
     const showFlights = () => {
-        // 已交由 onChange 处理，这里不再需要逻辑
+        // 加载选中的航线数据到 Redux
+        displayRouteList.forEach((selectedRoute) => {
+            loadFlightRoute(location.name, selectedRoute.name).then(route => {
+                dispatch(loadRouteData({name: selectedRoute.name, route: route}));
+            }).catch(e => {
+                console.error('加载航线失败:', selectedRoute.name, e);
+            });
+        });
     }
+    
     return (
         <Card
             title={
@@ -89,7 +80,7 @@ export default function Route() {
                 border: 'none',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
             }}
-            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' }}
+            styles={{ body: { padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' } }}
         >
             <Space direction="vertical" style={{ width: "100%" }} size="middle">
                 <div>

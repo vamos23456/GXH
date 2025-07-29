@@ -19,6 +19,7 @@ const flightInitialState = {
     // 新增: 已导入的航班计划列表
     flights: [],
     noiseVisible: true,
+    wallVisible: true,
 }
 
 const flightSlice = createSlice({
@@ -73,6 +74,9 @@ const flightSlice = createSlice({
         },
         toggleNoise(state){
             state.noiseVisible = !state.noiseVisible;
+        },
+        toggleWall(state){
+            state.wallVisible = !state.wallVisible;
         }
 
     }
@@ -93,6 +97,7 @@ export const {
     setDisplayRouteList,
     addFlights,
     clearFlights,
-    toggleNoise
+    toggleNoise,
+    toggleWall
 } = flightSlice.actions;
 export default flightSlice.reducer;

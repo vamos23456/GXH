@@ -1,5 +1,6 @@
 import {Entity, ModelGraphics, PathGraphics} from "resium";
 import NoiseCirclesPrimitive from "@/Components/CesiumMap/NoiseCirclesPrimitive";
+import FlownWall from "@/Components/CesiumMap/FlownWall";
 import {Color} from "cesium";
 import React, {useMemo} from "react";
 import {buildRouteSamples, makeVelocityWithBank} from "@/util/RouteCompute";
@@ -9,6 +10,7 @@ export default function Flights({flightStartTime, planeRef, viewerRef, registerE
     const routes = useSelector(state=>state.flight.routes);
     const flights = useSelector(state=>state.flight.flights);
     const noiseVisible = useSelector(state=>state.flight.noiseVisible);
+    const wallVisible = useSelector(state=>state.flight.wallVisible);
 
     // 对每个航班 memoize 其路径数据
     const flightProps = useMemo(()=>{
@@ -27,7 +29,7 @@ export default function Flights({flightStartTime, planeRef, viewerRef, registerE
     },[flights, routes, flightStartTime]);
 
     const viewerReady = !!viewerRef.current?.cesiumElement;
-    console.log('[Flights] viewerReady', viewerReady, 'noiseVisible', noiseVisible, 'flights', flights.map(f=>f.name));
+    //console.log('[Flights] viewerReady', viewerReady, 'noiseVisible', noiseVisible, 'flights', flights.map(f=>f.name));
 
     if(!flights.length) return null;
 
@@ -64,12 +66,21 @@ export default function Flights({flightStartTime, planeRef, viewerRef, registerE
                             scale={0.05}
                         />
                     </Entity>
-                    {noiseVisible && viewerReady && (
+                    {/* {noiseVisible && viewerReady && (
                     <NoiseCirclesPrimitive
                         viewerRef={viewerRef}
                         posProp={props.posProp}
                         flightStartTime={flightStartTime}
-                    />)}
+                    />)} */}
+                    {/* 已飞航迹墙 */}
+                    {viewerReady && wallVisible && (
+                        <FlownWall
+                            viewerRef={viewerRef}
+                            posProp={props.posProp}
+                            flightStartTime={flightStartTime}
+                            flightName={f.name}
+                        />
+                    )}
                     </React.Fragment>
                 )
             })}

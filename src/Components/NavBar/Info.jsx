@@ -1,18 +1,17 @@
 
 import {Card, Space, Typography, Badge, Table} from "antd";
 import {InfoCircleOutlined} from "@ant-design/icons";
-import React, {useState} from "react";
+import React from "react";
 import {useSelector} from "react-redux";
 
 const {Text} = Typography;
 
 export default function Info() {
     // 从 Redux 获取航线信息
-    const routePoints = useSelector(state => state.flight.routePoints);
     const currentLocation = useSelector(state => state.flight.currentLocation);
     const routeFile = useSelector(state => state.flight.routeFile) || '未选择';
-    //设置目标机场获得的航线列表
-    const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
+    const availableRoutes = useSelector(state => state.flight.availableRoutes);
+    const displayRouteList = useSelector(state => state.flight.displayRouteList);
 
     return (
         <Card
@@ -28,7 +27,7 @@ export default function Info() {
                 border: 'none',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
             }}
-            bodyStyle={{ padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' }}
+            styles={{ body: { padding: '16px', height: 'calc(100% - 57px)', overflow: 'auto' } }}
         >
             <Space direction="vertical" style={{ width: "100%" }} size="middle">
                 <div>
@@ -41,15 +40,15 @@ export default function Info() {
                     <Space direction="vertical" style={{ width: "100%" }} size="small">
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航线名称:</Text>
-                            {/*<Text>{routeFile}</Text>*/}
+                            <Text>{displayRouteList.length > 0 ? displayRouteList[0].name : '未选择'}</Text>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>起始机场:</Text>
-                            <Text>{location.name}</Text>
+                            <Text>{currentLocation.name}</Text>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <Text strong>航点数量:</Text>
-                            <Badge count={targetAirportRouteList.length} showZero />
+                            <Badge count={displayRouteList.length} showZero />
                         </div>
                     </Space>
                 </div>
@@ -77,7 +76,7 @@ export default function Info() {
                             render: () => '航点'
                         }
                     ]}
-                    dataSource={targetAirportRouteList}
+                    dataSource={displayRouteList}
                     size="small"
                     pagination={{pageSize: 8, size: 'small' }}
                     scroll={{ y: 300 }}

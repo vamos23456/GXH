@@ -31,7 +31,7 @@ export default function HeaderBar(){
                 border: 'none',
                 boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)' 
             }}
-            bodyStyle={{ padding: '12px 16px', height: '100%' }}
+            styles={{ body: { padding: '12px 16px', height: '100%' } }}
         >
             <div style={{ 
                 display: 'flex', 

@@ -1,6 +1,7 @@
 import './App.css';
 import SideBar from "./Components/SideBar/SideBar";
 import CesiumMap from "./Components/CesiumMap/CesiumMap.jsx"
+import ErrorBoundary from "./Components/ErrorBoundary";
 
 import {Layout,Splitter} from "antd";
 import HeaderBar from "./Components/HeaderBar/HeaderBar";
@@ -67,7 +68,9 @@ function App() {
                                 <SideBar mode={sidebarMode} />
                             </Splitter.Panel>
                             <Splitter.Panel>
-                                <CesiumMap/>
+                                <ErrorBoundary>
+                                    <CesiumMap/>
+                                </ErrorBoundary>
                             </Splitter.Panel>
                         </Splitter>
                     </Splitter.Panel>
