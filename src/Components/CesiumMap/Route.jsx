@@ -12,12 +12,11 @@ export default function Route(){
         <>
             {
                 routeShown && shouldDisplay &&(
-                    shouldDisplay.map(
-                        ({name,key}) => {
+                    shouldDisplay.map(({ name, key: rowKey }) => {
                         const carts = toCarts(routes[name]);
                         return (
-                            <>
-                            <Entity>
+                            <React.Fragment key={name}>
+                            <Entity key={`${name}-polyline`}>
                             <PolylineGraphics
                                 arcType={ArcType.NONE}
                                 positions={carts}
@@ -28,12 +27,12 @@ export default function Route(){
                         </Entity>
                                 {
                             carts.map((pos,i)=>{
-                            return (<Entity key={i} position={pos}>
+                            return (<Entity key={`${name}-pt-${i}`} position={pos}>
                                 <PointGraphics pixelSize={3} color={Color.RED} />
                             </Entity>)
                             })
                             }
-                            </>
+                            </React.Fragment>
                         )
                     }
                     )

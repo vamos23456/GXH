@@ -15,7 +15,10 @@ const flightInitialState = {
         height: 3000
     },
     routeFile: '',
-    availableRoutes: []
+    availableRoutes: [],
+    // 新增: 已导入的航班计划列表
+    flights: [],
+    noiseVisible: true,
 }
 
 const flightSlice = createSlice({
@@ -54,12 +57,27 @@ const flightSlice = createSlice({
         //设置那些航线需要展示
         setDisplayRouteList(state,action){
             state.displayRouteList = action.payload;
+        },
+        // 添加一个或多个航班计划到列表
+        addFlights(state, action){
+            // payload 可以是单个对象或数组
+            const incoming = Array.isArray(action.payload) ? action.payload : [action.payload];
+            // 去重: 按航班名唯一
+            const existNames = new Set(state.flights.map(f=>f.name));
+            incoming.forEach(f=>{
+                if(!existNames.has(f.name)) state.flights.push(f);
+            })
+        },
+        clearFlights(state){
+            state.flights = [];
+        },
+        toggleNoise(state){
+            state.noiseVisible = !state.noiseVisible;
         }
 
     }
-    },
 
-)
+})
 
 
 export const {
@@ -72,6 +90,9 @@ export const {
     setCurrentLocation,
     setRouteFile,
     setAvailableRoutes,
-    setDisplayRouteList
+    setDisplayRouteList,
+    addFlights,
+    clearFlights,
+    toggleNoise
 } = flightSlice.actions;
 export default flightSlice.reducer;

@@ -1,6 +1,6 @@
 import {Button, Space, Card, Typography, Table} from "antd";
 import {ImportOutlined, SyncOutlined} from "@ant-design/icons";
-import React, {useState} from "react";
+import React, {useState, useMemo} from "react";
 import {loadFlightRoute, loadAirportPrograms} from "@/util/Loader";
 import {loadRouteData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
@@ -11,12 +11,10 @@ const highlightStyle = { background: '#e6f4ff' };
 
 export default function Route() {
     const dispatch = useDispatch();
-    
-    // 将这个 useState 移到组件内部
-    const [selectedRouteFile, setSelectedRouteFile] = useState([]);
+
+    // 本地不再维护选择状态，交由 Redux
     const [selectedCell, setSelectedCell] = useState(null);
-    const [selectedKeys, setSelectedKeys] = useState([]);
-    
+
     // 从 Redux 获取状态
     const location = useSelector(state => state.flight.currentLocation) || {
         name: 'beijing',
@@ -24,20 +22,18 @@ export default function Route() {
         lat: 39.904030,
         height: 3000
     };
-    const routeFile = useSelector(state => state.flight.routeFile);
     const targetAirportList = useSelector(state => state.flight.availableRoutes); //选择列表选择的keys
+    const displayRouteList = useSelector(state => state.flight.displayRouteList);
+
+    const selectedRowKeys = useMemo(() => displayRouteList.map(r => r.key), [displayRouteList]);
+
     const rowSelection={
-        selectedRowKeys:selectedKeys,
+        selectedRowKeys,
         onChange: (newSelectedRowKeys, selectedRows) => {
-            setSelectedKeys(newSelectedRowKeys)
-            setSelectedRouteFile(selectedRows);
+            dispatch(setDisplayRouteList(selectedRows));
         },
-        onSelect: (record, selected, selectedRows) => {
-            console.log(record, selected, selectedRows);
-        },
-        onSelectAll: (selected, selectedRows, changeRows) => {
-            console.log(selected, selectedRows, changeRows);
-        },
+        onSelect: () => {},
+        onSelectAll: () => {},
     }
 
 
@@ -49,7 +45,7 @@ export default function Route() {
                 .then(r => {
                     dispatch(setAvailableRoutes(r));
                 })
-                .catch(e => console.log(e));
+                .catch(()=>{})
         }
     };
     //给Table展示所有文件用的
@@ -75,12 +71,9 @@ export default function Route() {
             }
         }
     ]
-    const showFlights=()=>{
-        const send = [];
-        selectedRouteFile.forEach(value => {
-            send.push(value);
-        })
-        dispatch(setDisplayRouteList(send));
+    // 兼容旧按钮：点击时将当前已选行写回 redux（实际上已同步，可保留）
+    const showFlights = () => {
+        // 已交由 onChange 处理，这里不再需要逻辑
     }
     return (
         <Card
@@ -120,7 +113,7 @@ export default function Route() {
                         type="primary"
                         icon={<ImportOutlined />}
                         onClick={showFlights}
-                        disabled={!selectedRouteFile}
+                        disabled={selectedRowKeys.length===0}
                         style={{ flex: 1 }}
                     >
                       显示航线

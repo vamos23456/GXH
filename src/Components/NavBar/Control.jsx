@@ -1,10 +1,10 @@
 
-import {Button, Card, Space, Divider, Typography, Slider, Flex} from "antd";
-import {PlayCircleOutlined, PauseCircleOutlined, EyeOutlined, ReloadOutlined} from "@ant-design/icons";
+import {Button, Card, Space, Divider, Typography, Slider, Flex, Select, Switch} from "antd";
+import {PlayCircleOutlined, PauseCircleOutlined, ReloadOutlined, AimOutlined} from "@ant-design/icons";
 import React from "react";
 import {useDispatch, useSelector} from "react-redux";
-import {setFlightSpeed, startFlight, resetPlane, showRoute} from "@/store/flightSlice";
-import {trackPlane} from "@/store/cameraMovingSlice";
+import {setFlightSpeed, startFlight, resetPlane, showRoute, toggleNoise} from "@/store/flightSlice";
+import {setTrackedFlight} from "@/store/cameraMovingSlice";
 
 const {Text} = Typography;
 
@@ -14,11 +14,12 @@ export default function Control() {
     // 从 Redux 获取状态
     //控制相机飞机是否起飞
     const shouldFly = useSelector(state=>state.flight.flightStart);
-    //飞机是否被跟踪
-    const trackedPlane = useSelector(state=>state.camera.trackedPlane);
+    const importedFlights = useSelector(state=>state.flight.flights);
+    const trackedName = useSelector(state=>state.camera.trackedFlightName);
     //航路是否展示
     const routeShown = useSelector(state => state.flight.showRoute);
     const flightSpeed = useSelector(state => state.flight.flightSpeed);
+    const noiseVisible = useSelector(state=>state.flight.noiseVisible);
 
     const startSimulation = () => {
         dispatch(startFlight());
@@ -95,17 +96,15 @@ export default function Control() {
                             {shouldFly ? '停止模拟' : "开始模拟"}
                         </Button>
 
-                        <Button
-                            type={trackedPlane ? "default" : "primary"}
-                            icon={<EyeOutlined/>}
-                            onClick={(e) => {
-                                dispatch(trackPlane())
-                            }}
-                            size="large"
-                            style={{width: "100%"}}
-                        >
-                            {trackedPlane ? '停止追踪' : '开始追踪'}
-                        </Button>
+                        <Select
+                            placeholder="选择跟踪航班"
+                            value={trackedName || undefined}
+                            onChange={(value)=>dispatch(setTrackedFlight(value))}
+                            allowClear
+                            style={{width:"100%"}}
+                            options={importedFlights.map(f=>({value:f.name,label:`跟踪 ${f.name}`}))}
+                            suffixIcon={<AimOutlined/>}
+                        />
                     </Flex>
                     
                     <Flex gap="middle">
@@ -127,6 +126,10 @@ export default function Control() {
                         >
                             {routeShown ? '关闭' : '开启'}航线
                         </Button>
+                    </Flex>
+                    <Flex gap="middle" align="center">
+                        <span style={{fontSize:'12px'}}>噪音可视化</span>
+                        <Switch checked={noiseVisible} onChange={()=>dispatch(toggleNoise())}/>
                     </Flex>
                 </Space>
 

@@ -17,9 +17,7 @@ store.dispatch(fetchAirports()).then(()=>{
             </Provider>
         </React.StrictMode>
     );
-}).catch(e =>{
-    console.log(e);
-})
+}).catch(()=>{})
 
 
 // If you want to start measuring performance in your app, pass a function

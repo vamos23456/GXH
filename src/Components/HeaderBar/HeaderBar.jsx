@@ -18,7 +18,7 @@ export default function HeaderBar(){
     // 新功能：刷新数据
     const refreshData = () => {
         if (location.name) {
-            loadAirportPrograms(location.name).then(r => setTargetAirportList(r)).catch(e => console.log(e))
+            loadAirportPrograms(location.name).then(r => setTargetAirportList(r)).catch(()=>{})
         }
     }
     

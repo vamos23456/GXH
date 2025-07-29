@@ -15,10 +15,10 @@ import {
 } from "cesium";
 import {useDispatch, useSelector} from "react-redux";
 
-import {clearTarget} from "@/store/cameraMovingSlice";
+import {clearTarget, setTrackedFlight} from "@/store/cameraMovingSlice";
 import NoiseVisualization from "@/Components/CesiumMap/NoiseVisualization";
 import Route from "@/Components/CesiumMap/Route";
-
+import Flights from "@/Components/CesiumMap/Flights";
 
 
 Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_TOKEN
@@ -33,7 +33,6 @@ export default function CesiumMap() {
     useEffect(() => {
         if(shouldFly && firstFly){
             setFirstFly(false);
-            console.log("should move camera is set to "+shouldMoveCamera);
             setShouldMoveCamera(true);
             dispatch(clearTarget());
         }
@@ -80,11 +79,13 @@ export default function CesiumMap() {
     //飞行航路,为数组,每个为对象,字段为name和route
     const flightRoute = useSelector(state => state.flight.routes);
 
-    //飞机的reference
-    const planeRef = useRef(null);
+    // 存储各航班实体引用
+    const entityMapRef = useRef(new Map());
+    const planeRef = useRef(null); // 作为兜底，仍保留首架飞机 ref
 
-    //是否追踪飞机
-    const tracked = useSelector(state=>state.camera.trackedPlane);
+    const trackedFlightName = useSelector(state=>state.camera.trackedFlightName);
+
+    const trackedEntity = trackedFlightName ? entityMapRef.current.get(trackedFlightName) : undefined;
 
     // //生成飞机航线供cesium调用
     // const { posProp ,resPt:points, stop: flightStopTime } = useMemo(() => {
@@ -102,21 +103,24 @@ export default function CesiumMap() {
     //生成地形
     const terrainProvider = useMemo(() => createWorldTerrainAsync(), []);
 
+    const viewerRef = useRef(null);
 
   return (
     <div style={{height: "100%"}}>
       <Viewer
+          ref={viewerRef}
           timeline={true}
           animation={false}
           //creditContainer={document.createElement("div")}
           baseLayerPicker={false}
           homeButton={false}
           sceneModePicker={true}
+          infoBox={false}
           //geocoder={false}
           navigationHelpButton={false}
           fullscreenButton={false}
           style={{width: "100%",height:"100%"}}
-          trackedEntity={tracked?planeRef.current?.cesiumElement:undefined}
+          trackedEntity={trackedEntity}
           terrainProvider={terrainProvider}
       >
           <Cesium3DTileset
@@ -125,6 +129,13 @@ export default function CesiumMap() {
               maximumMemoryUsage={512}
           />
           <Route/>
+          <Flights flightStartTime={flightStartTime} planeRef={planeRef} viewerRef={viewerRef} registerEntity={(name, entity)=>{
+              if(entity){
+                 entityMapRef.current.set(name, entity);
+              }else{
+                 entityMapRef.current.delete(name);
+              }
+          }} />
 
           {/*{posProp &&(*/}
           {/*    <Entity*/}
@@ -151,13 +162,13 @@ export default function CesiumMap() {
           {/*    </Entity>*/}
           {/*)}*/}
           {/* 噪音可视化组件 */}
-          <NoiseVisualization
-              posProp={posProp}
-              flightRoute={flightRoute}
-              shouldFly={shouldFly}
-              flightStartTime={flightStartTime}
-              viewerRef={viewerRef}
-          />
+          {/*<NoiseVisualization*/}
+          {/*    posProp={posProp}*/}
+          {/*    flightRoute={flightRoute}*/}
+          {/*    shouldFly={shouldFly}*/}
+          {/*    flightStartTime={flightStartTime}*/}
+          {/*    viewerRef={viewerRef}*/}
+          {/*/>*/}
           <Clock
               startTime={flightStartTime}
               currentTime={flightStartTime}

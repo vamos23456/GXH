@@ -5,18 +5,17 @@ import {loadAirportPrograms, loadFlightRoute} from "@/util/Loader";
 import {useAirportOptions} from "@/store/airportsSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
 import {setActiveMode, setCurrentLocation, setAvailableRoutes, loadRouteData} from "@/store/flightSlice";
-import {useDispatch} from "react-redux";
+import {useDispatch, useSelector} from "react-redux";
 
 const {Text} = Typography;
 
 export default function Search() {
     const dispatch = useDispatch();
     const airportOptions = useAirportOptions();
-    const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
+   // const [targetAirportRouteList, setTargetAirportRouteList] = useState([]);
     //设置相机指向
     const [location, setLocation] = useState({name:'beijing',lon:116.407526,lat:39.904030, height:3000})
-    const [targetAirportList, setTargetAirportList] = useState([]);
-
+    const targetAirportRouteList = useSelector(state=>state.flight.availableRoutes)
 
     //定位机场
     const locateAirport = ()=>{
@@ -33,14 +32,12 @@ export default function Search() {
     const importFlightRoute = ()=>{
         targetAirportRouteList.forEach((value,index)=>{
             loadFlightRoute(location.name, value.name).then(route =>{
+
                 dispatch(loadRouteData({name:value.name,route:route}))
                 // if (onModeChange) {
                 //     onModeChange('control');
                 // }
-            }).catch(e=>{
-                // console.log(`${process.env.PUBLIC_URL || ""}/data/${location.name}/${routeFile}`)
-                console.log(e);
-            })
+            }).catch(()=>{})
         })
         dispatch(flyTo({lon:location.lon,lat:location.lat,height:100000}))
     }
@@ -60,11 +57,10 @@ export default function Search() {
 
             loadAirportPrograms(selected.value)
                 .then(r => {
-                    setTargetAirportList(r);
                     // 同时更新 Redux 中的可用航线
                     dispatch(setAvailableRoutes(r));
                 })
-                .catch(e => console.log(e));
+                .catch(()=>{});
         }
     };
 

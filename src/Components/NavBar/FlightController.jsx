@@ -1,0 +1,91 @@
+
+import {Card, Space, Typography, Table, Button} from "antd";
+import {CloudUploadOutlined, PlayCircleOutlined} from "@ant-design/icons";
+import React, {useEffect, useState} from "react";
+import {listFlightPlans, loadFlightPlan} from "@/util/Loader";
+import {useDispatch, useSelector} from "react-redux";
+import {addFlights} from "@/store/flightSlice";
+
+const {Text} = Typography;
+
+export default function FlightController(){
+    const dispatch = useDispatch();
+    const importedFlights = useSelector(state=>state.flight.flights);
+
+    const [planList,setPlanList] = useState([]);
+    const [selectedKeys,setSelectedKeys] = useState([]);
+    const [selectedRows,setSelectedRows] = useState([]);
+
+    // 加载 flight manifest
+    useEffect(()=>{
+        listFlightPlans().then(setPlanList).catch(e=>console.warn(e));
+    },[]);
+
+    const columns = [
+        {title:'文件名',dataIndex:'name',key:'name'},
+    ];
+
+    const rowSelection = {
+        selectedRowKeys:selectedKeys,
+        onChange:(keys,rows)=>{setSelectedKeys(keys); setSelectedRows(rows);}
+    };
+
+    const handleImport = async ()=>{
+        const flights = [];
+        for(const row of selectedRows){
+            try{
+                const data = await loadFlightPlan(row.name);
+                flights.push(data);
+            }catch(e){
+                console.error(e);
+            }
+        }
+        if(flights.length) dispatch(addFlights(flights));
+        setSelectedKeys([]);
+    };
+
+    return (
+        <Card
+            title={<Space><CloudUploadOutlined/><span>航班导入</span></Space>}
+            style={{height:'100%',borderRadius:0,border:'none',boxShadow:'0 2px 8px rgba(0,0,0,0.1)'}}
+            bodyStyle={{padding:'16px',height:'calc(100% - 57px)',overflow:'auto'}}
+        >
+            <Space direction="vertical" style={{width:'100%'}} size="middle">
+                <div>
+                    <Text type="secondary" style={{fontSize:'12px'}}>选择航班计划文件并导入</Text>
+                </div>
+
+                <Table
+                    rowSelection={rowSelection}
+                    columns={columns}
+                    dataSource={planList}
+                    size="small"
+                    pagination={false}
+                    rowKey="name"
+                    scroll={{y:300}}
+                />
+
+                <Button
+                    type="primary"
+                    icon={<PlayCircleOutlined/>}
+                    disabled={selectedKeys.length===0}
+                    onClick={handleImport}
+                >
+                    导入航班
+                </Button>
+
+                <div style={{marginTop:'16px'}}>
+                    <Text strong>已导入航班:</Text>
+                    <Table
+                        columns={[{title:'航班号',dataIndex:'name',key:'name'},{title:'航线',dataIndex:'route',key:'route'}]}
+                        dataSource={importedFlights}
+                        size="small"
+                        pagination={false}
+                        rowKey="name"
+                        scroll={{y:200}}
+                    />
+                </div>
+            </Space>
+        </Card>
+    )
+}
