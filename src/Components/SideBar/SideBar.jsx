@@ -2,7 +2,8 @@ import {
     message
 } from "antd";
 import Search from "../NavBar/Search";
-import Route from "../NavBar/Route";
+import RouteChoice from "../NavBar/RouteChoice";
+import CustomRoute from "../NavBar/CustomRoute";
 import Info from "../NavBar/Info";
 import Control from "../NavBar/Control";
 import FlightController from "../NavBar/FlightController";
@@ -18,7 +19,9 @@ export default function SideBar({ mode = 'search' }) {
             case 'search':
                 return <Search />;
             case 'route':
-                return <Route />;
+                return <RouteChoice />;
+            case 'custom':
+                return <CustomRoute />;
             case 'info':
                 return <Info />;
             case 'control':

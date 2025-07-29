@@ -21,8 +21,9 @@ import {useDispatch, useSelector} from "react-redux";
 
 import {clearTarget, setTrackedFlight} from "@/store/cameraMovingSlice";
 import {setFlightStartTime, setShouldMoveCamera, setFirstFly, setViewerReady} from "@/store/cesiumSlice";
-import NoiseVisualization from "@/Components/CesiumMap/NoiseVisualization";
+
 import Route from "@/Components/CesiumMap/Route";
+import RouteEditor from "@/Components/CesiumMap/RouteEditor";
 import Flights from "@/Components/CesiumMap/Flights";
 import InstrumentPanel from "@/Components/CesiumMap/InstrumentPanel";
 
@@ -59,6 +60,11 @@ export default function CesiumMap() {
             dispatch(setFlightStartTime(JulianDate.now().toString()));
         }
     }, [dispatch, flightStartTime]);
+
+    // 航线编辑器状态
+    const [isRouteEditing, setIsRouteEditing] = useState(false);
+    const [editingWaypoints, setEditingWaypoints] = useState([]);
+    const activeMode = useSelector(state => state.flight.activeMode);
 
     //按钮控制是否可以飞行
     useEffect(() => {
@@ -243,6 +249,15 @@ export default function CesiumMap() {
           {/*    flightStartTime={flightStartTime}*/}
           {/*    viewerRef={viewerRef}*/}
           {/*/>*/}
+          {/* 航线编辑器 */}
+          <RouteEditor
+              viewerRef={viewerRef}
+              isEditing={activeMode === 'custom' && isRouteEditing}
+              onEditingChange={setIsRouteEditing}
+              onWaypointsChange={setEditingWaypoints}
+              initialWaypoints={editingWaypoints}
+          />
+
           <Clock
               startTime={flightStartTimeJulian}
               currentTime={flightStartTimeJulian}
