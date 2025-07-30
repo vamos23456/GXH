@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState} from "react"
+import React, {useEffect, useMemo, useRef, useState, useCallback} from "react"
 import {
     CameraFlyTo,
     Cesium3DTileset,
@@ -11,15 +11,11 @@ import {
     createWorldTerrainAsync,
     Ion,
     JulianDate,
-    IonResource,
-    HeadingPitchRoll,
-    Matrix3,
-    Matrix4,
-    Math as CMath
+    IonResource
 } from "cesium";
 import {useDispatch, useSelector} from "react-redux";
 
-import {clearTarget, setTrackedFlight} from "@/store/cameraMovingSlice";
+import {clearTarget} from "@/store/cameraMovingSlice";
 import {setFlightStartTime, setShouldMoveCamera, setFirstFly, setViewerReady} from "@/store/cesiumSlice";
 
 import Route from "@/Components/CesiumMap/Route";
@@ -37,85 +33,83 @@ Ion.defaultAccessToken = import.meta.env.VITE_CESIUM_TOKEN
 export default function CesiumMap() {
     const dispatch = useDispatch();
 
-    // Redux状态
-    const shouldFly = useSelector(state=>state.flight.flightStart);
-    const target = useSelector(state=>state.camera.target);
-    const flightSpeed = useSelector(state=>state.flight.flightSpeed);
-    const reset = useSelector(state=>state.flight.reset);
-    const flightRoute = useSelector(state => state.flight.routes);
-    const trackedFlightName = useSelector(state=>state.camera.trackedFlightName);
-    const viewLocked = useSelector(state=>state.camera.viewLocked);
-    
-    // Cesium相关状态从Redux获取
-    const flightStartTime = useSelector(state=>state.cesium.flightStartTime);
-    const shouldMoveCamera = useSelector(state=>state.cesium.shouldMoveCamera);
-    const firstFly = useSelector(state=>state.cesium.firstFly);
-    
-    // 性能配置
-    const performanceConfig = useSelector(state=>state.performance);
+    // Redux状态 - 使用选择器优化
+    const flightState = useSelector(state => ({
+        shouldFly: state.flight.flightStart,
+        flightSpeed: state.flight.flightSpeed,
+        reset: state.flight.reset,
+        routes: state.flight.routes,
+        activeMode: state.flight.activeMode
+    }));
+
+    const cameraState = useSelector(state => ({
+        target: state.camera.target,
+        trackedFlightName: state.camera.trackedFlightName,
+        viewLocked: state.camera.viewLocked
+    }));
+
+    const cesiumState = useSelector(state => ({
+        flightStartTime: state.cesium.flightStartTime,
+        shouldMoveCamera: state.cesium.shouldMoveCamera,
+        firstFly: state.cesium.firstFly
+    }));
 
     // 初始化飞行时间
     useEffect(() => {
-        if (!flightStartTime) {
+        if (!cesiumState.flightStartTime) {
             dispatch(setFlightStartTime(JulianDate.now().toString()));
         }
-    }, [dispatch, flightStartTime]);
+    }, [dispatch, cesiumState.flightStartTime]);
 
     // 航线编辑器状态
     const [isRouteEditing, setIsRouteEditing] = useState(false);
     const [editingWaypoints, setEditingWaypoints] = useState([]);
-    const activeMode = useSelector(state => state.flight.activeMode);
 
     //按钮控制是否可以飞行
     useEffect(() => {
-        if(shouldFly && firstFly){
+        if(flightState.shouldFly && cesiumState.firstFly){
             dispatch(setFirstFly(false));
             dispatch(setShouldMoveCamera(true));
             dispatch(clearTarget());
         }
-    }, [shouldFly, firstFly, dispatch]);
+    }, [flightState.shouldFly, cesiumState.firstFly, dispatch]);
 
     //设置相机追踪的经纬度
     useEffect(() => {
-        if (target) {
+        if (cameraState.target) {
             dispatch(setShouldMoveCamera(true));
         }
-    }, [target, dispatch]);
+    }, [cameraState.target, dispatch]);
     
     const destination = useMemo(
         () =>
-            target
-                ? Cartesian3.fromDegrees(target.lon, target.lat, target.height)
+            cameraState.target
+                ? Cartesian3.fromDegrees(cameraState.target.lon, cameraState.target.lat, cameraState.target.height)
                 : null,
-        [target?.lon, target?.lat, target?.height]);
+        [cameraState.target?.lon, cameraState.target?.lat, cameraState.target?.height]);
 
     //重置飞行
     useEffect(() => {
         dispatch(setFlightStartTime(JulianDate.now().toString()));
         dispatch(setFirstFly(true));
-    }, [reset, dispatch]);
+    }, [flightState.reset, dispatch]);
 
     // 存储各航班实体引用
     const entityMapRef = useRef(new Map());
     const planeRef = useRef(null);
 
-    const trackedEntity = trackedFlightName ? entityMapRef.current.get(trackedFlightName) : undefined;
+    const trackedEntity = cameraState.trackedFlightName ? entityMapRef.current.get(cameraState.trackedFlightName) : undefined;
 
-    //生成地形
+    //生成地形 - 使用缓存避免重复创建
     const terrainProvider = useMemo(() => createWorldTerrainAsync(), []);
 
     const viewerRef = useRef(null);
 
-    // 当viewer准备好时，通知Redux并应用性能设置
+    // 当viewer准备好时，通知Redux
     useEffect(() => {
         const viewer = viewerRef.current?.cesiumElement;
         if (viewer) {
             dispatch(setViewerReady(true));
-            
-            // 应用性能设置
-            viewer.shadows = performanceConfig.enableShadows;
-            viewer.scene.fog.enabled = performanceConfig.enableFog;
-            viewer.scene.globe.enableLighting = performanceConfig.enableLighting;
             
             // 设置抗锯齿
             viewer.scene.fxaa = true;
@@ -124,18 +118,11 @@ export default function CesiumMap() {
             // 优化渲染
             viewer.scene.requestRenderMode = true;
             viewer.scene.maximumRenderTimeChange = Infinity;
-            
-            // 降低分辨率以提升性能（可选）
-            if (performanceConfig.reducedMotion) {
-                viewer.resolutionScale = 0.8;
-            } else {
-                viewer.resolutionScale = 1.0;
-            }
         }
         return () => {
             dispatch(setViewerReady(false));
         };
-    }, [viewerRef.current?.cesiumElement, performanceConfig, dispatch]);
+    }, [viewerRef.current?.cesiumElement, dispatch]);
 
     // 根据是否跟踪实体动态调整滚轮缩放灵敏度
     useEffect(() => {
@@ -166,17 +153,17 @@ export default function CesiumMap() {
         viewer.trackedEntity = trackedEntity || undefined;
 
         // 切换跟踪时，若已锁定视角，则重新应用 viewFrom
-        if (trackedEntity && viewLocked) {
+        if (trackedEntity && cameraState.viewLocked) {
             trackedEntity.viewFrom = new Cartesian3(-150.0, 0.0, 30.0);
         }
 
-    }, [trackedEntity, viewLocked]);
+    }, [trackedEntity, cameraState.viewLocked]);
 
     // 视角锁定功能：利用 Cesium 内置 trackedEntity.viewFrom 实现“尾随”
     useEffect(() => {
         if (!trackedEntity) return;
 
-        if (viewLocked) {
+        if (cameraState.viewLocked) {
             // 设置相机相对于飞机本体坐标系的偏移：后方 150m，稍高 30m
             trackedEntity.viewFrom = new Cartesian3(-150.0, 0.0, 30.0);
         } else {
@@ -184,12 +171,12 @@ export default function CesiumMap() {
             trackedEntity.viewFrom = undefined;
         }
 
-    }, [trackedEntity, viewLocked]);
+    }, [trackedEntity, cameraState.viewLocked]);
 
     // 将字符串转回JulianDate对象
     const flightStartTimeJulian = useMemo(() => {
-        return flightStartTime ? JulianDate.fromIso8601(flightStartTime) : JulianDate.now();
-    }, [flightStartTime]);
+        return cesiumState.flightStartTime ? JulianDate.fromIso8601(cesiumState.flightStartTime) : JulianDate.now();
+    }, [cesiumState.flightStartTime]);
 
   return (
     <div style={{height: "100%"}}>
@@ -214,8 +201,8 @@ export default function CesiumMap() {
       >
           <Cesium3DTileset
               url={IonResource.fromAssetId(96188)}
-              maximumScreenSpaceError={performanceConfig.maximumScreenSpaceError}
-              maximumMemoryUsage={performanceConfig.maximumMemoryUsage}
+              maximumScreenSpaceError={16}
+              maximumMemoryUsage={512}
               dynamicScreenSpaceError={true}
               dynamicScreenSpaceErrorDensity={0.00278}
               dynamicScreenSpaceErrorFactor={4.0}
@@ -252,7 +239,7 @@ export default function CesiumMap() {
           {/* 航线编辑器 */}
           <RouteEditor
               viewerRef={viewerRef}
-              isEditing={activeMode === 'custom' && isRouteEditing}
+              isEditing={flightState.activeMode === 'custom' && isRouteEditing}
               onEditingChange={setIsRouteEditing}
               onWaypointsChange={setEditingWaypoints}
               initialWaypoints={editingWaypoints}
@@ -261,12 +248,12 @@ export default function CesiumMap() {
           <Clock
               startTime={flightStartTimeJulian}
               currentTime={flightStartTimeJulian}
-              shouldAnimate={shouldFly}
+              shouldAnimate={flightState.shouldFly}
               //stopTime={flightStopTime}
-              multiplier={flightSpeed}
+              multiplier={flightState.flightSpeed}
           />
           {
-              destination && shouldMoveCamera && (
+              destination && cesiumState.shouldMoveCamera && (
                   <CameraFlyTo
                   destination={destination}
                   duration={1}
@@ -279,6 +266,7 @@ export default function CesiumMap() {
 
 
       </Viewer>
+
       {/* 仪表盘 */}
       {trackedEntity && <InstrumentPanel viewerRef={viewerRef} trackedEntity={trackedEntity} />}
     </div>

@@ -1,6 +1,6 @@
 /**
  * 航线自定义组件
- * 允许用户创建、编辑和管理自定义飞行路线
+ * 允许用户创建自定义飞行路线
  */
 
 import React, { useState, useEffect } from 'react';
@@ -16,167 +16,138 @@ import {
     Modal,
     message,
     Popconfirm,
-    Divider,
     Tag,
     Tooltip,
-    Upload
+    Select
 } from 'antd';
 import {
     PlusOutlined,
     DeleteOutlined,
-    EditOutlined,
     SaveOutlined,
-    EyeOutlined,
-    UploadOutlined,
-    DownloadOutlined,
     EnvironmentOutlined
 } from '@ant-design/icons';
-import { useDispatch, useSelector } from 'react-redux';
-import { loadRouteData, setDisplayRouteList } from '@/store/flightSlice';
+import { useDispatch } from 'react-redux';
+import { loadRouteData, setDisplayRouteList, setShowRoute } from '@/store/flightSlice';
 import { flyTo } from '@/store/cameraMovingSlice';
 import {
-    validateCoordinates,
-    calculateRouteStats,
-    exportRouteAsJSON,
-    exportRouteAsCSV,
-    importRouteFromJSON
-} from '@/util/RouteUtils';
-import {
     saveCustomRouteToFile,
-    loadCustomRouteManifest,
-    deleteCustomRoute,
-    getCustomRoutesStats
+    downloadCSVFile
 } from '@/util/CustomRouteManager';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
+const { Option } = Select;
 
 export default function CustomRoute() {
     const dispatch = useDispatch();
     
     // 状态管理
-    const [customRoutes, setCustomRoutes] = useState([]);
     const [currentRoute, setCurrentRoute] = useState({
         name: '',
         description: '',
+        airport: '',
         waypoints: []
     });
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [editingWaypoint, setEditingWaypoint] = useState(null);
     const [waypointForm] = Form.useForm();
     const [routeForm] = Form.useForm();
+    const [availableAirports, setAvailableAirports] = useState([]);
 
-    // 从localStorage加载自定义航线
+    // 加载可用机场数据
     useEffect(() => {
-        const savedRoutes = localStorage.getItem('customRoutes');
-        if (savedRoutes) {
-            try {
-                setCustomRoutes(JSON.parse(savedRoutes));
-            } catch (error) {
-                console.error('加载自定义航线失败:', error);
-            }
-        }
+        loadAvailableAirports();
     }, []);
 
-    // 保存自定义航线到localStorage
-    const saveToLocalStorage = (routes) => {
-        try {
-            localStorage.setItem('customRoutes', JSON.stringify(routes));
-        } catch (error) {
-            console.error('保存自定义航线失败:', error);
-            message.error('保存失败');
-        }
+    const loadAvailableAirports = () => {
+        const airports = [
+            { id: 'hkg', name: '香港国际机场' },
+            { id: 'can', name: '广州白云机场' },
+            { id: 'custom', name: '自定义航线' }
+        ];
+        setAvailableAirports(airports);
     };
 
-    // 验证坐标有效性
     const validateCoords = (lon, lat) => {
-        const validation = validateCoordinates(lon, lat);
-        if (!validation.isValid) {
-            message.error(validation.errors.join(', '));
-            return false;
-        }
-        return true;
+        return lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90;
     };
 
-
-
-    // 添加航路点
     const handleAddWaypoint = (values) => {
-        const { lon, lat, alt, name } = values;
-
-        if (!validateCoords(lon, lat)) {
+        if (!validateCoords(values.longitude, values.latitude)) {
+            message.error('经纬度坐标无效');
             return;
         }
 
         const newWaypoint = {
-            id: Date.now(),
-            name: name || `航路点${currentRoute.waypoints.length + 1}`,
-            Lon: lon,
-            Lat: lat,
-            Alt: alt || 0
+            id: Date.now().toString(),
+            name: values.name,
+            Lat: values.latitude,
+            Lon: values.longitude,
+            Alt: values.altitude || 0
         };
 
-        const updatedWaypoints = [...currentRoute.waypoints, newWaypoint];
-        setCurrentRoute({
-            ...currentRoute,
-            waypoints: updatedWaypoints
-        });
+        setCurrentRoute(prev => ({
+            ...prev,
+            waypoints: [...prev.waypoints, newWaypoint]
+        }));
 
         waypointForm.resetFields();
-        setIsModalVisible(false);
         message.success('航路点添加成功');
     };
 
-    // 编辑航路点
     const handleEditWaypoint = (waypoint) => {
         setEditingWaypoint(waypoint);
         waypointForm.setFieldsValue({
             name: waypoint.name,
-            lon: waypoint.Lon,
-            lat: waypoint.Lat,
-            alt: waypoint.Alt
+            latitude: waypoint.Lat,
+            longitude: waypoint.Lon,
+            altitude: waypoint.Alt
         });
         setIsModalVisible(true);
     };
 
-    // 更新航路点
     const handleUpdateWaypoint = (values) => {
-        const { lon, lat, alt, name } = values;
-
-        if (!validateCoords(lon, lat)) {
+        if (!validateCoords(values.longitude, values.latitude)) {
+            message.error('经纬度坐标无效');
             return;
         }
 
-        const updatedWaypoints = currentRoute.waypoints.map(wp => 
-            wp.id === editingWaypoint.id 
-                ? { ...wp, name, Lon: lon, Lat: lat, Alt: alt || 0 }
-                : wp
-        );
+        setCurrentRoute(prev => ({
+            ...prev,
+            waypoints: prev.waypoints.map(wp => 
+                wp.id === editingWaypoint.id 
+                    ? {
+                        ...wp,
+                        name: values.name,
+                        Lat: values.latitude,
+                        Lon: values.longitude,
+                        Alt: values.altitude || 0
+                    }
+                    : wp
+            )
+        }));
 
-        setCurrentRoute({
-            ...currentRoute,
-            waypoints: updatedWaypoints
-        });
-
+        setIsModalVisible(false);
         setEditingWaypoint(null);
         waypointForm.resetFields();
-        setIsModalVisible(false);
         message.success('航路点更新成功');
     };
 
-    // 删除航路点
     const handleDeleteWaypoint = (waypointId) => {
-        const updatedWaypoints = currentRoute.waypoints.filter(wp => wp.id !== waypointId);
-        setCurrentRoute({
-            ...currentRoute,
-            waypoints: updatedWaypoints
-        });
+        setCurrentRoute(prev => ({
+            ...prev,
+            waypoints: prev.waypoints.filter(wp => wp.id !== waypointId)
+        }));
         message.success('航路点删除成功');
     };
 
-    // 保存航线
     const handleSaveRoute = async () => {
         if (!currentRoute.name.trim()) {
             message.error('请输入航线名称');
+            return;
+        }
+
+        if (!currentRoute.airport) {
+            message.error('请选择机场');
             return;
         }
 
@@ -186,8 +157,8 @@ export default function CustomRoute() {
         }
 
         try {
-            // 保存到文件系统（模拟）
-            const saveResult = await saveCustomRouteToFile(currentRoute);
+            // 保存到文件系统（模拟），自动保存到CUSTOM/route目录
+            const saveResult = await saveCustomRouteToFile(currentRoute, 'CUSTOM');
 
             if (saveResult.success) {
                 const newRoute = {
@@ -199,9 +170,10 @@ export default function CustomRoute() {
                     filePath: saveResult.filePath
                 };
 
-                const updatedRoutes = [...customRoutes, newRoute];
-                setCustomRoutes(updatedRoutes);
-                saveToLocalStorage(updatedRoutes);
+                // 保存到localStorage
+                const existingRoutes = JSON.parse(localStorage.getItem('customRoutes') || '[]');
+                const updatedRoutes = [...existingRoutes, newRoute];
+                localStorage.setItem('customRoutes', JSON.stringify(updatedRoutes));
 
                 // 添加到Redux store
                 dispatch(loadRouteData({
@@ -213,11 +185,19 @@ export default function CustomRoute() {
                 setCurrentRoute({
                     name: '',
                     description: '',
+                    airport: '',
                     waypoints: []
                 });
                 routeForm.resetFields();
 
-                message.success(`航线保存成功！文件：${saveResult.fileName}`);
+                // 自动下载CSV文件
+                try {
+                    downloadCSVFile(currentRoute.waypoints, currentRoute.name);
+                    message.success(`航线保存成功！文件：${saveResult.fileName}，CSV文件已自动下载`);
+                } catch (downloadError) {
+                    console.warn('自动下载CSV文件失败:', downloadError);
+                    message.success(`航线保存成功！文件：${saveResult.fileName}`);
+                }
             } else {
                 message.error(`保存失败：${saveResult.error}`);
             }
@@ -227,127 +207,30 @@ export default function CustomRoute() {
         }
     };
 
-    // 预览航线
-    const handlePreviewRoute = (route) => {
-        if (route.waypoints.length > 0) {
-            const firstPoint = route.waypoints[0];
-            dispatch(flyTo({
-                lon: firstPoint.Lon,
-                lat: firstPoint.Lat,
-                height: 10000
-            }));
-
-            // 显示航线
-            dispatch(loadRouteData({
-                name: route.name,
-                route: route.waypoints
-            }));
-            dispatch(setDisplayRouteList([{
-                name: route.name,
-                key: route.id
-            }]));
-
-            message.success(`正在预览航线: ${route.name}`);
-        }
-    };
-
-    // 删除自定义航线
-    const handleDeleteRoute = async (routeId) => {
-        try {
-            const routeToDelete = customRoutes.find(route => route.id === routeId);
-
-            if (routeToDelete && routeToDelete.fileName) {
-                // 从文件系统删除
-                const deleteSuccess = await deleteCustomRoute(routeToDelete.fileName);
-
-                if (!deleteSuccess) {
-                    console.warn('从文件系统删除失败，但继续删除本地记录');
-                }
-            }
-
-            // 从本地状态删除
-            const updatedRoutes = customRoutes.filter(route => route.id !== routeId);
-            setCustomRoutes(updatedRoutes);
-            saveToLocalStorage(updatedRoutes);
-
-            message.success('航线删除成功');
-        } catch (error) {
-            console.error('删除航线时出错:', error);
-            message.error('删除航线时出现错误');
-        }
-    };
-
-    // 导入航线
-    const handleImportRoute = async (file) => {
-        try {
-            const importedRoute = await importRouteFromJSON(file);
-
-            // 添加到自定义航线列表
-            const newRoute = {
-                ...importedRoute,
-                id: Date.now(),
-                createdAt: new Date().toISOString(),
-                stats: calculateRouteStats(importedRoute.waypoints)
-            };
-
-            const updatedRoutes = [...customRoutes, newRoute];
-            setCustomRoutes(updatedRoutes);
-            saveToLocalStorage(updatedRoutes);
-
-            message.success(`航线 "${importedRoute.name}" 导入成功`);
-        } catch (error) {
-            message.error(`导入失败: ${error.message}`);
-        }
-    };
-
-    // 导出航线
-    const handleExportRoute = (route, format = 'json') => {
-        try {
-            if (format === 'json') {
-                exportRouteAsJSON(route);
-            } else if (format === 'csv') {
-                exportRouteAsCSV(route);
-            }
-            message.success(`航线导出成功 (${format.toUpperCase()})`);
-        } catch (error) {
-            message.error(`导出失败: ${error.message}`);
-        }
-    };
-
-    // 航路点表格列定义
     const waypointColumns = [
-        {
-            title: '序号',
-            dataIndex: 'index',
-            key: 'index',
-            width: 60,
-            render: (_, __, index) => index + 1
-        },
         {
             title: '名称',
             dataIndex: 'name',
             key: 'name',
-            width: 120
-        },
-        {
-            title: '经度',
-            dataIndex: 'Lon',
-            key: 'Lon',
-            width: 100,
-            render: (value) => value.toFixed(6)
+            render: (text) => <Text strong>{text}</Text>
         },
         {
             title: '纬度',
             dataIndex: 'Lat',
-            key: 'Lat',
-            width: 100,
-            render: (value) => value.toFixed(6)
+            key: 'lat',
+            render: (value) => value?.toFixed(6)
         },
         {
-            title: '高度(m)',
+            title: '经度',
+            dataIndex: 'Lon',
+            key: 'lon',
+            render: (value) => value?.toFixed(6)
+        },
+        {
+            title: '高度',
             dataIndex: 'Alt',
-            key: 'Alt',
-            width: 80
+            key: 'alt',
+            render: (value) => `${value || 0}m`
         },
         {
             title: '操作',
@@ -359,234 +242,144 @@ export default function CustomRoute() {
                         <Button
                             type="text"
                             size="small"
-                            icon={<EditOutlined />}
+                            icon={<EnvironmentOutlined />}
                             onClick={() => handleEditWaypoint(record)}
                         />
                     </Tooltip>
-                    <Tooltip title="删除">
-                        <Popconfirm
-                            title="确定删除此航路点？"
-                            onConfirm={() => handleDeleteWaypoint(record.id)}
-                            okText="确定"
-                            cancelText="取消"
-                        >
-                            <Button
-                                type="text"
-                                size="small"
-                                danger
-                                icon={<DeleteOutlined />}
-                            />
-                        </Popconfirm>
-                    </Tooltip>
+                    <Popconfirm
+                        title="确定删除此航路点？"
+                        onConfirm={() => handleDeleteWaypoint(record.id)}
+                        okText="确定"
+                        cancelText="取消"
+                    >
+                        <Button
+                            type="text"
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                        />
+                    </Popconfirm>
                 </Space>
             )
         }
     ];
 
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            {/* 航线创建区域 */}
-            <Card 
-                title={
-                    <Space>
-                        <EnvironmentOutlined />
-                        <span>创建自定义航线</span>
-                    </Space>
-                }
-                size="small"
-                style={{ marginBottom: '16px' }}
-            >
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            <div>
+                <Text type="secondary" style={{ fontSize: '12px' }}>创建新的自定义航线</Text>
+            </div>
+
+            {/* 航线基本信息 */}
+            <Card size="small" title="航线信息">
                 <Form
                     form={routeForm}
                     layout="vertical"
-                    size="small"
+                    onFinish={handleSaveRoute}
                 >
                     <Form.Item
+                        name="name"
                         label="航线名称"
-                        name="routeName"
                         rules={[{ required: true, message: '请输入航线名称' }]}
                     >
-                        <Input
-                            placeholder="输入航线名称"
+                        <Input 
+                            placeholder="请输入航线名称"
                             value={currentRoute.name}
-                            onChange={(e) => setCurrentRoute({
-                                ...currentRoute,
-                                name: e.target.value
-                            })}
+                            onChange={(e) => setCurrentRoute(prev => ({ ...prev, name: e.target.value }))}
                         />
                     </Form.Item>
-                    
-                    <Form.Item label="描述" name="description">
-                        <Input.TextArea
-                            placeholder="输入航线描述（可选）"
-                            rows={2}
+
+                    <Form.Item
+                        name="description"
+                        label="航线描述"
+                    >
+                        <Input.TextArea 
+                            placeholder="请输入航线描述（可选）"
                             value={currentRoute.description}
-                            onChange={(e) => setCurrentRoute({
-                                ...currentRoute,
-                                description: e.target.value
-                            })}
+                            onChange={(e) => setCurrentRoute(prev => ({ ...prev, description: e.target.value }))}
+                            rows={2}
                         />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="airport"
+                        label="机场"
+                        rules={[{ required: true, message: '请选择机场' }]}
+                    >
+                        <Select
+                            placeholder="选择机场"
+                            value={currentRoute.airport}
+                            onChange={(value) => setCurrentRoute(prev => ({ ...prev, airport: value }))}
+                        >
+                            {availableAirports.map(airport => (
+                                <Option key={airport.id} value={airport.id}>
+                                    {airport.name}
+                                </Option>
+                            ))}
+                        </Select>
                     </Form.Item>
                 </Form>
+            </Card>
 
-                <Space style={{ width: '100%', justifyContent: 'space-between' }}>
+            {/* 航路点管理 */}
+            <Card 
+                size="small" 
+                title={
+                    <Space>
+                        <span>航路点管理</span>
+                        <Tag color="blue">{currentRoute.waypoints.length} 个航路点</Tag>
+                    </Space>
+                }
+                extra={
                     <Button
                         type="primary"
                         icon={<PlusOutlined />}
                         onClick={() => setIsModalVisible(true)}
-                        size="small"
                     >
                         添加航路点
                     </Button>
-                    
-                    <Space>
-                        <Upload
-                            accept=".json"
-                            beforeUpload={(file) => {
-                                handleImportRoute(file);
-                                return false; // 阻止自动上传
-                            }}
-                            showUploadList={false}
-                        >
-                            <Button
-                                icon={<UploadOutlined />}
-                                size="small"
-                            >
-                                导入
-                            </Button>
-                        </Upload>
-
-                        <Button
-                            type="default"
-                            icon={<SaveOutlined />}
-                            onClick={handleSaveRoute}
-                            disabled={currentRoute.waypoints.length < 2}
-                            size="small"
-                        >
-                            保存航线
-                        </Button>
-                    </Space>
-                </Space>
-
-                {/* 航路点列表 */}
-                {currentRoute.waypoints.length > 0 && (
-                    <div style={{ marginTop: '16px' }}>
-                        <Text strong>航路点列表 ({currentRoute.waypoints.length}个)</Text>
-                        {currentRoute.waypoints.length >= 2 && (
-                            <div style={{ marginTop: '8px' }}>
-                                <Tag color="blue">
-                                    总距离: {calculateRouteStats(currentRoute.waypoints).totalDistance} km
-                                </Tag>
-                                <Tag color="green">
-                                    预计飞行时间: {calculateRouteStats(currentRoute.waypoints).estimatedTime} 小时
-                                </Tag>
-                            </div>
-                        )}
-                        
-                        <Table
-                            columns={waypointColumns}
-                            dataSource={currentRoute.waypoints}
-                            rowKey="id"
-                            size="small"
-                            pagination={false}
-                            style={{ marginTop: '8px' }}
-                            scroll={{ y: 200 }}
-                        />
-                    </div>
-                )}
-            </Card>
-
-            {/* 已保存的航线列表 */}
-            <Card 
-                title="已保存的航线"
-                size="small"
-                style={{ flex: 1, overflow: 'hidden' }}
-                bodyStyle={{ height: 'calc(100% - 57px)', overflow: 'auto' }}
+                }
             >
-                {customRoutes.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
-                        <Text type="secondary">暂无自定义航线</Text>
+                {currentRoute.waypoints.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>
+                        <Text type="secondary">暂无航路点，请点击"添加航路点"开始创建</Text>
                     </div>
                 ) : (
-                    <Space direction="vertical" style={{ width: '100%' }} size="small">
-                        {customRoutes.map(route => (
-                            <Card
-                                key={route.id}
-                                size="small"
-                                title={
-                                    <Space>
-                                        <Text strong>{route.name}</Text>
-                                        <Tag color="blue">{route.waypoints.length}个航路点</Tag>
-                                    </Space>
-                                }
-                                extra={
-                                    <Space size="small">
-                                        <Tooltip title="预览">
-                                            <Button
-                                                type="text"
-                                                size="small"
-                                                icon={<EyeOutlined />}
-                                                onClick={() => handlePreviewRoute(route)}
-                                            />
-                                        </Tooltip>
-                                        <Tooltip title="导出">
-                                            <Button
-                                                type="text"
-                                                size="small"
-                                                icon={<DownloadOutlined />}
-                                                onClick={() => handleExportRoute(route)}
-                                            />
-                                        </Tooltip>
-                                        <Tooltip title="删除">
-                                            <Popconfirm
-                                                title="确定删除此航线？"
-                                                onConfirm={() => handleDeleteRoute(route.id)}
-                                                okText="确定"
-                                                cancelText="取消"
-                                            >
-                                                <Button
-                                                    type="text"
-                                                    size="small"
-                                                    danger
-                                                    icon={<DeleteOutlined />}
-                                                />
-                                            </Popconfirm>
-                                        </Tooltip>
-                                    </Space>
-                                }
-                            >
-                                {route.description && (
-                                    <Text type="secondary" style={{ fontSize: '12px' }}>
-                                        {route.description}
-                                    </Text>
-                                )}
-                                {route.stats && (
-                                    <div style={{ marginTop: '8px' }}>
-                                        <Tag size="small" color="blue">
-                                            {route.stats.totalDistance} km
-                                        </Tag>
-                                        <Tag size="small" color="green">
-                                            {route.stats.estimatedTime} 小时
-                                        </Tag>
-                                    </div>
-                                )}
-                            </Card>
-                        ))}
-                    </Space>
+                    <Table
+                        columns={waypointColumns}
+                        dataSource={currentRoute.waypoints}
+                        rowKey="id"
+                        size="small"
+                        pagination={false}
+                        scroll={{ y: 200 }}
+                    />
                 )}
             </Card>
 
-            {/* 添加/编辑航路点模态框 */}
+            {/* 保存按钮 */}
+            <Button
+                type="primary"
+                icon={<SaveOutlined />}
+                size="large"
+                onClick={handleSaveRoute}
+                disabled={currentRoute.waypoints.length < 2}
+                style={{ width: '100%' }}
+            >
+                保存航线
+            </Button>
+
+            {/* 航路点编辑模态框 */}
             <Modal
                 title={editingWaypoint ? "编辑航路点" : "添加航路点"}
                 open={isModalVisible}
+                onOk={editingWaypoint ? waypointForm.submit : waypointForm.submit}
                 onCancel={() => {
                     setIsModalVisible(false);
                     setEditingWaypoint(null);
                     waypointForm.resetFields();
                 }}
-                footer={null}
-                width={400}
+                okText="确定"
+                cancelText="取消"
             >
                 <Form
                     form={waypointForm}
@@ -594,76 +387,58 @@ export default function CustomRoute() {
                     onFinish={editingWaypoint ? handleUpdateWaypoint : handleAddWaypoint}
                 >
                     <Form.Item
-                        label="航路点名称"
                         name="name"
+                        label="航路点名称"
                         rules={[{ required: true, message: '请输入航路点名称' }]}
                     >
-                        <Input placeholder="例如: 起飞点、转弯点1" />
+                        <Input placeholder="请输入航路点名称" />
                     </Form.Item>
 
                     <Form.Item
-                        label="经度"
-                        name="lon"
-                        rules={[
-                            { required: true, message: '请输入经度' },
-                            { type: 'number', min: -180, max: 180, message: '经度范围: -180 到 180' }
-                        ]}
-                    >
-                        <InputNumber
-                            placeholder="例如: 110.915682"
-                            style={{ width: '100%' }}
-                            precision={6}
-                            step={0.000001}
-                        />
-                    </Form.Item>
-
-                    <Form.Item
+                        name="latitude"
                         label="纬度"
-                        name="lat"
                         rules={[
                             { required: true, message: '请输入纬度' },
-                            { type: 'number', min: -90, max: 90, message: '纬度范围: -90 到 90' }
+                            { type: 'number', min: -90, max: 90, message: '纬度范围：-90 到 90' }
                         ]}
                     >
                         <InputNumber
-                            placeholder="例如: 21.976932"
+                            placeholder="纬度 (-90 到 90)"
                             style={{ width: '100%' }}
                             precision={6}
-                            step={0.000001}
                         />
                     </Form.Item>
 
                     <Form.Item
-                        label="高度 (米)"
-                        name="alt"
+                        name="longitude"
+                        label="经度"
                         rules={[
-                            { type: 'number', min: 0, max: 50000, message: '高度范围: 0 到 50000 米' }
+                            { required: true, message: '请输入经度' },
+                            { type: 'number', min: -180, max: 180, message: '经度范围：-180 到 180' }
                         ]}
                     >
                         <InputNumber
-                            placeholder="例如: 10000"
+                            placeholder="经度 (-180 到 180)"
                             style={{ width: '100%' }}
-                            min={0}
-                            max={50000}
+                            precision={6}
                         />
                     </Form.Item>
 
-                    <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
-                        <Space>
-                            <Button onClick={() => {
-                                setIsModalVisible(false);
-                                setEditingWaypoint(null);
-                                waypointForm.resetFields();
-                            }}>
-                                取消
-                            </Button>
-                            <Button type="primary" htmlType="submit">
-                                {editingWaypoint ? '更新' : '添加'}
-                            </Button>
-                        </Space>
+                    <Form.Item
+                        name="altitude"
+                        label="高度 (米)"
+                        rules={[
+                            { type: 'number', min: 0, message: '高度不能为负数' }
+                        ]}
+                    >
+                        <InputNumber
+                            placeholder="高度 (米)"
+                            style={{ width: '100%' }}
+                            precision={0}
+                        />
                     </Form.Item>
                 </Form>
             </Modal>
-        </div>
+        </Space>
     );
 }

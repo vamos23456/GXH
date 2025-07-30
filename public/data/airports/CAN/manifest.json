@@ -1,3 +1,18 @@
 [
-  {"name":"CAN_RNAV_BEKOL_1D_SID_RWY_25C.csv"}
+  {
+    "key": 0,
+    "name": "CAN_RNAV_BEKOL_1D_SID_RWY_02L.csv"
+  },
+  {
+    "key": 1,
+    "name": "CAN_ABBEY_RNP_Z_RWY_20R_APPROACH.csv"
+  },
+  {
+    "key": 2,
+    "name": "CAN_VANPU_STAR_RWY_02L.csv"
+  },
+  {
+    "key": 3,
+    "name": "CAN_LIMES_STAR_RWY_20R.csv"
+  }
 ]

@@ -29,6 +29,9 @@ const flightSlice = createSlice({
         showRoute(state){
           state.showRoute = !state.showRoute;
         },
+        setShowRoute(state, action){
+          state.showRoute = action.payload;
+        },
         loadRouteData(state,action){
             state.routes[action.payload.name] = action.payload.route ;
         },
@@ -90,6 +93,7 @@ export const {
     setFlightSpeed,
     resetPlane,
     showRoute,
+    setShowRoute,
     setActiveMode,
     setCurrentLocation,
     setRouteFile,

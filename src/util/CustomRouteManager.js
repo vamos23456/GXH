@@ -50,6 +50,33 @@ export function convertWaypointsToCSV(waypoints) {
 }
 
 /**
+ * 生成并下载CSV文件
+ * @param {Array} waypoints - 航路点数组
+ * @param {string} fileName - 文件名（不包含扩展名）
+ */
+export function downloadCSVFile(waypoints, fileName) {
+    try {
+        const csvContent = convertWaypointsToCSV(waypoints);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        
+        if (link.download !== undefined) {
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `${fileName}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+    } catch (error) {
+        console.error('下载CSV文件失败:', error);
+        throw error;
+    }
+}
+
+/**
  * 从CSV内容解析航路点数据
  * @param {string} csvContent - CSV内容
  * @returns {Array} 航路点数组
@@ -183,7 +210,8 @@ export async function addRouteToManifest(routeInfo) {
             createdAt: new Date().toISOString(),
             waypoints: routeInfo.waypoints?.length || 0,
             distance: routeInfo.stats?.totalDistance || 0,
-            estimatedTime: routeInfo.stats?.estimatedTime || 0
+            estimatedTime: routeInfo.stats?.estimatedTime || 0,
+            targetDirectory: routeInfo.targetDirectory || 'CUSTOM'
         };
 
         manifest.push(newEntry);
@@ -222,9 +250,10 @@ export async function removeRouteFromManifest(fileName) {
 /**
  * 保存自定义航线到文件系统（模拟）
  * @param {Object} route - 航线对象
+ * @param {string} targetDirectory - 目标目录，默认为CUSTOM
  * @returns {Promise<Object>} 保存结果
  */
-export async function saveCustomRouteToFile(route) {
+export async function saveCustomRouteToFile(route, targetDirectory = 'CUSTOM') {
     try {
         const fileName = generateCustomRouteFileName(route.name);
         const csvContent = convertWaypointsToCSV(route.waypoints);
@@ -238,13 +267,15 @@ export async function saveCustomRouteToFile(route) {
             route: {
                 ...route,
                 stats
-            }
+            },
+            targetDirectory
         };
         
-        // 保存到localStorage
-        const savedRoutes = JSON.parse(localStorage.getItem('savedCustomRoutes') || '{}');
+        // 保存到localStorage，使用目录作为key的一部分
+        const storageKey = `savedCustomRoutes_${targetDirectory}`;
+        const savedRoutes = JSON.parse(localStorage.getItem(storageKey) || '{}');
         savedRoutes[fileName] = routeData;
-        localStorage.setItem('savedCustomRoutes', JSON.stringify(savedRoutes));
+        localStorage.setItem(storageKey, JSON.stringify(savedRoutes));
         
         // 添加到清单
         const manifestSuccess = await addRouteToManifest({
@@ -252,7 +283,8 @@ export async function saveCustomRouteToFile(route) {
             displayName: route.name,
             description: route.description,
             waypoints: route.waypoints,
-            stats
+            stats,
+            targetDirectory
         });
         
         if (!manifestSuccess) {
@@ -262,8 +294,9 @@ export async function saveCustomRouteToFile(route) {
         return {
             success: true,
             fileName,
-            filePath: `${ROUTES_PATH}/${fileName}`,
-            stats
+            filePath: `/data/airports/${targetDirectory}/route/${fileName}`,
+            stats,
+            targetDirectory
         };
     } catch (error) {
         console.error('保存自定义航线失败:', error);
@@ -358,6 +391,7 @@ export default {
     generateCustomRouteFileName,
     convertWaypointsToCSV,
     parseCSVToWaypoints,
+    downloadCSVFile,
     loadCustomRouteManifest,
     saveCustomRouteManifest,
     addRouteToManifest,

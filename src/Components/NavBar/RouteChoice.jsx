@@ -1,17 +1,24 @@
+import React, {useState, useMemo} from "react";
 import {Button, Space, Card, Typography, Table} from "antd";
 import {ImportOutlined, SyncOutlined} from "@ant-design/icons";
-import React, {useState, useMemo} from "react";
+import {useDispatch, useSelector} from "react-redux";
 import {loadFlightRoute, loadAirportPrograms, isCustomRoute, getRouteDisplayName} from "@/util/ExtendedRouteLoader";
-import React, {useMemo} from "react";
-import {loadFlightRoute, loadAirportPrograms} from "@/util/Loader";
 import {loadRouteData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
-import {useDispatch, useSelector} from "react-redux";
 
 const {Text} = Typography;
 
 export default function RouteChoice() {
     const dispatch = useDispatch();
+
+    // 本地状态
+    const [selectedCell, setSelectedCell] = useState(null);
+
+    // 样式定义
+    const highlightStyle = {
+        backgroundColor: '#e6f7ff',
+        cursor: 'pointer'
+    };
 
     // 从 Redux 获取状态
     const location = useSelector(state => state.flight.currentLocation) || {
@@ -25,22 +32,25 @@ export default function RouteChoice() {
 
     const selectedRowKeys = useMemo(() => displayRouteList.map(r => r.key), [displayRouteList]);
 
-    const rowSelection={
+    // 表格行选择配置
+    const rowSelection = {
         selectedRowKeys,
-        onChange: (newSelectedRowKeys, selectedRows) => {
+        onChange: (selectedKeys, selectedRows) => {
             dispatch(setDisplayRouteList(selectedRows));
         },
-        onSelect: () => {},
-        onSelectAll: () => {},
-    }
+        type: 'checkbox'
+    };
 
+    // 刷新数据
     const refreshData = () => {
         if (location.name) {
             loadAirportPrograms(location.name)
-                .then(r => {
-                    dispatch(setAvailableRoutes(r));
+                .then(routes => {
+                    dispatch(setAvailableRoutes(routes));
                 })
-                .catch(()=>{})
+                .catch(error => {
+                    console.error('刷新航线数据失败:', error);
+                });
         }
     };
 

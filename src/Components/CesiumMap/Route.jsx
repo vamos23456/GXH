@@ -15,23 +15,25 @@ export default function Route(){
     
     // 当路线数据改变时，更新点集合
     useEffect(() => {
-        if (pointsCollectionRef.current?.cesiumElement && routeShown && shouldDisplay) {
+        if (pointsCollectionRef.current?.cesiumElement && routeShown && shouldDisplay && shouldDisplay.length > 0) {
             const collection = pointsCollectionRef.current.cesiumElement;
             // 清除现有的点
             collection.removeAll();
             
             // 添加所有路线的点
             shouldDisplay.forEach(({ name }) => {
-                const carts = toCarts(routes[name]);
-                carts.forEach(pos => {
-                    collection.add({
-                        position: pos,
-                        pixelSize: 3,
-                        color: Color.RED,
-                        outlineColor: Color.WHITE,
-                        outlineWidth: 1
+                if (routes[name] && Array.isArray(routes[name])) {
+                    const carts = toCarts(routes[name]);
+                    carts.forEach(pos => {
+                        collection.add({
+                            position: pos,
+                            pixelSize: 3,
+                            color: Color.RED,
+                            outlineColor: Color.WHITE,
+                            outlineWidth: 1
+                        });
                     });
-                });
+                }
             });
         }
     }, [routes, shouldDisplay, routeShown]);
