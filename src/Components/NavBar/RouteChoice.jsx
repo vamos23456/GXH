@@ -1,15 +1,24 @@
+import React, {useState, useMemo} from "react";
 import {Button, Space, Card, Typography, Table} from "antd";
 import {ImportOutlined, SyncOutlined} from "@ant-design/icons";
-import React, {useMemo} from "react";
-import {loadFlightRoute, loadAirportPrograms} from "@/util/Loader";
+import {useDispatch, useSelector} from "react-redux";
+import {loadFlightRoute, loadAirportPrograms, isCustomRoute, getRouteDisplayName} from "@/util/ExtendedRouteLoader";
 import {loadRouteData, setActiveMode, setRouteFile, setAvailableRoutes, setDisplayRouteList} from "@/store/flightSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
-import {useDispatch, useSelector} from "react-redux";
 
 const {Text} = Typography;
 
-export default function Route() {
+export default function RouteChoice() {
     const dispatch = useDispatch();
+
+    // 本地状态
+    const [selectedCell, setSelectedCell] = useState(null);
+
+    // 样式定义
+    const highlightStyle = {
+        backgroundColor: '#e6f7ff',
+        cursor: 'pointer'
+    };
 
     // 从 Redux 获取状态
     const location = useSelector(state => state.flight.currentLocation) || {
@@ -23,37 +32,77 @@ export default function Route() {
 
     const selectedRowKeys = useMemo(() => displayRouteList.map(r => r.key), [displayRouteList]);
 
-    const rowSelection={
+    // 表格行选择配置
+    const rowSelection = {
         selectedRowKeys,
-        onChange: (newSelectedRowKeys, selectedRows) => {
+        onChange: (selectedKeys, selectedRows) => {
             dispatch(setDisplayRouteList(selectedRows));
         },
-        onSelect: () => {},
-        onSelectAll: () => {},
-    }
+        type: 'checkbox'
+    };
 
+    // 刷新数据
     const refreshData = () => {
         if (location.name) {
             loadAirportPrograms(location.name)
-                .then(r => {
-                    dispatch(setAvailableRoutes(r));
+                .then(routes => {
+                    dispatch(setAvailableRoutes(routes));
                 })
-                .catch(()=>{})
+                .catch(error => {
+                    console.error('刷新航线数据失败:', error);
+                });
         }
     };
-    
+
     //给Table展示所有文件用的
     const airportColumns = [
         {
-            title: "Name",
+            title: "航线名称",
             dataIndex: 'name',
             key:'name',
-            render:(value) =>{
-                return <a>{value}</a>
+            render:(value, record) =>{
+                const displayName = isCustomRoute(location.name)
+                    ? (record.displayName || value)
+                    : value;
+                return <a>{displayName}</a>
+            },
+            onCell: record => {
+                const cellKey = `${record.key}-name`;
+                return {
+                    style: cellKey === selectedCell ? highlightStyle : {cursor: 'pointer'}
+                }
             }
-        }
+        },
+        // 为自定义航线添加额外列
+        ...(isCustomRoute(location.name) ? [
+            {
+                title: "描述",
+                dataIndex: 'description',
+                key: 'description',
+                width: 150,
+                render: (value) => (
+                    <Text type="secondary" style={{ fontSize: '12px' }}>
+                        {value || '无描述'}
+                    </Text>
+                )
+            },
+            {
+                title: "航路点",
+                dataIndex: 'waypoints',
+                key: 'waypoints',
+                width: 80,
+                render: (value) => `${value || 0}个`
+            },
+            {
+                title: "距离",
+                dataIndex: 'distance',
+                key: 'distance',
+                width: 80,
+                render: (value) => `${(value || 0).toFixed(1)}km`
+            }
+        ] : [])
     ]
-    
+
     // 点击时将当前已选行写回 redux（实际上已同步，可保留）
     const showFlights = () => {
         // 加载选中的航线数据到 Redux
@@ -65,7 +114,7 @@ export default function Route() {
             });
         });
     }
-    
+
     return (
         <Card
             title={

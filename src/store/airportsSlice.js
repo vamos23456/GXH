@@ -72,15 +72,29 @@ export const selectAirportsError = (state) => state.airports.error;
 export const useAirportOptions = () => {
     const airports = useSelector(selectAirports);
     return useMemo(
-        () =>
-            airports.map(a => ({
+        () => {
+            const airportOptions = airports.map(a => ({
                 label: a.Name,
                 value: a.Name,
                 position: {
                     lon: a.Lon,
                     lat: a.Lat,
                 },
-            })),
+            }));
+
+            // 添加自定义航线选项
+            airportOptions.unshift({
+                label: '自定义航线 (CUSTOM)',
+                value: 'CUSTOM',
+                position: {
+                    lon: 116.407526, // 默认位置（北京）
+                    lat: 39.904030,
+                },
+                isCustom: true
+            });
+
+            return airportOptions;
+        },
         [airports],
     );
 };

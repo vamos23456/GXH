@@ -1,0 +1,22 @@
+[
+  {
+    "key": 0,
+    "name": "CUSTOM_SAMPLE_ROUTE_001.csv",
+    "displayName": "珠海到广州航线",
+    "description": "从珠海金湾机场到广州白云机场的示例航线",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "waypoints": 5,
+    "distance": 156.78,
+    "estimatedTime": 0.63
+  },
+  {
+    "key": 1,
+    "name": "CUSTOM_COASTAL_ROUTE_002.csv",
+    "displayName": "沿海观光航线",
+    "description": "沿着海岸线的观光飞行路线",
+    "createdAt": "2024-01-02T00:00:00.000Z",
+    "waypoints": 8,
+    "distance": 245.32,
+    "estimatedTime": 0.98
+  }
+]

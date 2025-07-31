@@ -1,5 +1,5 @@
 import { Button, Tooltip } from "antd";
-import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined, CloudUploadOutlined, ThunderboltOutlined} from "@ant-design/icons";
+import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined, CloudUploadOutlined, EnvironmentOutlined} from "@ant-design/icons";
 import {useDispatch, useSelector} from "react-redux";
 import {setActiveMode} from "../../store/flightSlice";
 
@@ -16,11 +16,9 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
     
     const menuItems = [
         { key: 'search', icon: <SearchOutlined />, title: '机场搜索' },
-        { key: 'route', icon: <ImportOutlined />, title: '航线选择' },
+        { key: 'routeManagement', icon: <EnvironmentOutlined />, title: '航线管理' },
         { key: 'flights', icon: <CloudUploadOutlined />, title: '航班导入' },
-        { key: 'info', icon: <InfoCircleOutlined />, title: '航线信息' },
-        { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' },
-        { key: 'performance', icon: <ThunderboltOutlined />, title: '性能设置' }
+        { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' }
     ];
 
     return (

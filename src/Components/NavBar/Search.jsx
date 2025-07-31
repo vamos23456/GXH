@@ -1,7 +1,7 @@
 import {Button, Cascader, Space, Card, Typography} from "antd";
 import {EnvironmentOutlined, SearchOutlined} from "@ant-design/icons";
 import React from "react";
-import {loadAirportPrograms, loadFlightRoute} from "@/util/Loader";
+import {loadAirportPrograms, loadFlightRoute} from "@/util/ExtendedRouteLoader";
 import {useAirportOptions} from "@/store/airportsSlice";
 import {flyTo} from "@/store/cameraMovingSlice";
 import {setActiveMode, setCurrentLocation, setAvailableRoutes, loadRouteData} from "@/store/flightSlice";

@@ -1,20 +1,25 @@
 import './App.css';
 import SideBar from "./Components/SideBar/SideBar";
 import CesiumMap from "./Components/CesiumMap/CesiumMap.jsx"
-import ErrorBoundary from "./Components/ErrorBoundary";
 
 import {Layout,Splitter} from "antd";
 import HeaderBar from "./Components/HeaderBar/HeaderBar";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 
 import NavBar from "@/Components/NavBar/NavBar";
+import { initializeCustomRoutesData } from '@/util/InitializeCustomRoutes';
 
 const {Header} = Layout
 
 function App() {
   const sidebarMode = useSelector(state => state.flight.activeMode);
   const [navExpanded, setNavExpanded] = useState(false);
+
+  // 初始化自定义航线数据
+  useEffect(() => {
+    initializeCustomRoutesData();
+  }, []);
 
   return (
     <div className="App">
@@ -68,16 +73,14 @@ function App() {
                                 <SideBar mode={sidebarMode} />
                             </Splitter.Panel>
                             <Splitter.Panel>
-                                <ErrorBoundary>
-                                    <CesiumMap/>
-                                </ErrorBoundary>
+                                <CesiumMap/>
                             </Splitter.Panel>
                         </Splitter>
                     </Splitter.Panel>
                 </Splitter>
             </div>
         </Layout>
-    </div>
+      </div>
   );
 }
 
