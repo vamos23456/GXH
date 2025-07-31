@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import NoisePointsPrimitive from "@/Components/CesiumMap/NoisePointsPrimitive";
 import { 
     Cartesian3, 
     Cartographic, 
@@ -26,7 +27,7 @@ import {
 
 // 圆形噪音展示配置
 const MAX_RADIUS = 3000; // 最大半径3km
-const CIRCLE_COUNT = 30; // 30个同心圆，优化性能
+const CIRCLE_COUNT = 0; // 禁用同心圆，改用离散采样点
 
 // 噪音颜色映射（从低到高，更明显的颜色）
 const NOISE_COLOR_SCALE = [
@@ -363,6 +364,16 @@ export default function NoiseVisualization({
 
     return (
         <>
+            {/* 噪音离散采样点 */}
+            <NoisePointsPrimitive
+                viewerRef={viewerRef}
+                posProp={posProp}
+                flightStartTime={flightStartTime}
+                sampleDist={20}
+                noiseThreshold={25}
+                getSourceNoise={() => currentSourceNoiseRef.current || 100}
+            />
+
             {/* 飞行信息面板 */}
             {currentPlanePos && (
                 <div style={infoStyle}>

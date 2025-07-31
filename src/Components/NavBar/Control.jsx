@@ -31,10 +31,6 @@ export default function Control() {
         dispatch(setFlightSpeed(value));
     };
 
-    const handleTrackPlane = () => {
-        dispatch(trackPlane());
-    };
-
     const handleResetPlane = () => {
         dispatch(resetPlane());
     };

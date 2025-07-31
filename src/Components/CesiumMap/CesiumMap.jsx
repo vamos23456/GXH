@@ -22,6 +22,7 @@ import Route from "@/Components/CesiumMap/Route";
 import RouteEditor from "@/Components/CesiumMap/RouteEditor";
 import Flights from "@/Components/CesiumMap/Flights";
 import InstrumentPanel from "@/Components/CesiumMap/InstrumentPanel";
+import NoiseVisualization from "@/Components/CesiumMap/NoiseVisualization";
 
 // 将contextOptions移到组件外，避免重新创建
 const VIEWER_CONTEXT_OPTIONS = {
