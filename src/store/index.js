@@ -11,6 +11,6 @@ export const store = configureStore({
         airports: airportsReducer,
         flight: flightReducer,
         cesium: cesiumReducer,
-        performance: performanceReducer,
+        performance: performanceReducer
     }
 })

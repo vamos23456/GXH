@@ -30,6 +30,9 @@ export default function FlownWall({ viewerRef, posProp, flightStartTime, flightN
   const DIST_MARK = 500; // m 每 500 米粗线
   const ALT_MARK = 1000; // m 等高线间隔
   const UPDATE_FREQUENCY = 5; // 每5个点更新一次渲染
+  
+  // 距离标记相关
+  const lastMarkDistanceRef = useRef(0); // 距离上一个标记的距离
 
   // 数据缓存
   const positionsRef = useRef([]); // Cartesian3[]
@@ -38,7 +41,7 @@ export default function FlownWall({ viewerRef, posProp, flightStartTime, flightN
   const totalDistRef = useRef(0); // 累积距离
   const updateCountRef = useRef(0); // 更新计数
 
-  const distSegmentsRef = useRef([]); // [[cartA,cartB]] distance marker segments
+  const distSegmentsRef = useRef([]); // [[cartA,cartB]] distance marker segments - 永久保留
   const altLinesRef = useRef(new Map()); // key: altLevel, value: Cartesian3[]
 
   // 缓存最近的有效数据，减少CallbackProperty的计算
@@ -57,9 +60,11 @@ export default function FlownWall({ viewerRef, posProp, flightStartTime, flightN
     positionsRef.current = [];
     heightsRef.current = [];
     lastSampleTimeRef.current = null;
-    distSegmentsRef.current = [];
+    // 不重置距离标记，让它们永久保留
+    // distSegmentsRef.current = [];
     altLinesRef.current = new Map();
     totalDistRef.current = 0;
+    lastMarkDistanceRef.current = 0; // 重置距离标记距离
     updateCountRef.current = 0;
     cachedDataRef.current = {
       positions: [],
@@ -106,12 +111,14 @@ export default function FlownWall({ viewerRef, posProp, flightStartTime, flightN
         heightsRef.current = newHeights;
         lastSampleTimeRef.current = nowSec;
 
-        // 距离标记
+        // 距离标记 - 永久保留
         if (pts.length) {
           const segDist = Cartesian3.distance(pts[pts.length - 1], curPos);
           totalDistRef.current += segDist;
           if (totalDistRef.current >= DIST_MARK) {
-            distSegmentsRef.current.push([pts[pts.length - 1], curPos]);
+            // 创建新的距离标记段，永久保留
+            const newSegment = [pts[pts.length - 1].clone(), curPos.clone()];
+            distSegmentsRef.current.push(newSegment);
             totalDistRef.current = 0;
           }
         }
@@ -213,23 +220,25 @@ export default function FlownWall({ viewerRef, posProp, flightStartTime, flightN
         />
       </Entity>
 
-      {/* 距离标记 - 批量渲染 */}
+      {/* 距离标记 - 永久保留的静态标记 */}
       {distSegmentsRef.current.length > 0 && (
-        <Entity>
-          {distSegmentsRef.current.map(([a, b], idx) => (
-            <WallGraphics
-              key={`dist-${idx}`}
-              positions={[a, b]}
-              minimumHeights={[0, 0]}
-              maximumHeights={[
-                Cartographic.fromCartesian(a).height || 0,
-                Cartographic.fromCartesian(b).height || 0
-              ]}
-              material={Color.YELLOW.withAlpha(0.6)}
-              granularity={CMath.toRadians(0.001)}
-            />
-          ))}
-        </Entity>
+        <>
+          {distSegmentsRef.current.map(([a, b], idx) => {
+            const heightA = Cartographic.fromCartesian(a).height || 0;
+            const heightB = Cartographic.fromCartesian(b).height || 0;
+            return (
+              <Entity key={`dist-${idx}`}>
+                <WallGraphics
+                  positions={[a, b]}
+                  minimumHeights={[0, 0]}
+                  maximumHeights={[heightA, heightB]}
+                  material={Color.YELLOW.withAlpha(0.6)}
+                  granularity={CMath.toRadians(0.001)}
+                />
+              </Entity>
+            );
+          })}
+        </>
       )}
 
       {/* 等高线 - 批量渲染 */}

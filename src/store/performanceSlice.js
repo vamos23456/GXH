@@ -4,11 +4,11 @@ const performanceSlice = createSlice({
     name: 'performance',
     initialState: {
         enableShadows: false,
-        enableFog: true,
-        enableLighting: true,
+        enableFog: false, // 默认关闭雾效以提升性能
+        enableLighting: false, // 默认关闭光照以提升性能
         reducedMotion: false,
-        maximumScreenSpaceError: 16,
-        maximumMemoryUsage: 512
+        maximumScreenSpaceError: 32, // 增加误差容忍度以提升性能
+        maximumMemoryUsage: 256 // 减少内存使用以提升性能
     },
     reducers: {
         setEnableShadows(state, action) {
