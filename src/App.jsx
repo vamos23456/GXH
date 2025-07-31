@@ -3,7 +3,6 @@ import SideBar from "./Components/SideBar/SideBar";
 import CesiumMap from "./Components/CesiumMap/CesiumMap.jsx"
 
 import {Layout,Splitter} from "antd";
-import HeaderBar from "./Components/HeaderBar/HeaderBar";
 import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 
@@ -54,11 +53,6 @@ function App() {
                 transition: 'margin-left 0.3s ease'
             }}>
                 <Splitter layout="vertical">
-                    {/*<Splitter.Panel defaultSize="17%" min="10%" max="20%">*/}
-                    {/*    <Header className="Header" style={{ padding: 0}}>*/}
-                    {/*        <HeaderBar />*/}
-                    {/*    </Header>*/}
-                    {/*</Splitter.Panel>*/}
                     <Splitter.Panel>
                         <Splitter
                             className="Dash"

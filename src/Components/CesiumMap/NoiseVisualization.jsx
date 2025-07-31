@@ -370,7 +370,7 @@ export default function NoiseVisualization({
                 posProp={posProp}
                 flightStartTime={flightStartTime}
                 sampleDist={20}
-                noiseThreshold={25}
+                noiseThreshold={50}
                 getSourceNoise={() => currentSourceNoiseRef.current || 100}
             />
 

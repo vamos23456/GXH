@@ -1,5 +1,5 @@
 import { Button, Tooltip } from "antd";
-import {SearchOutlined, ImportOutlined, InfoCircleOutlined, PlayCircleOutlined, MenuOutlined, CloudUploadOutlined, EnvironmentOutlined} from "@ant-design/icons";
+import {SearchOutlined, PlayCircleOutlined, MenuOutlined, CloudUploadOutlined, EnvironmentOutlined} from "@ant-design/icons";
 import {useDispatch, useSelector} from "react-redux";
 import {setActiveMode} from "../../store/flightSlice";
 

@@ -1,5 +1,4 @@
 import {Entity, ModelGraphics, PathGraphics} from "resium";
-import NoiseCirclesPrimitive from "@/Components/CesiumMap/NoiseCirclesPrimitive";
 import FlownWall from "@/Components/CesiumMap/FlownWall";
 import {Color} from "cesium";
 import React, {useMemo} from "react";
@@ -9,7 +8,6 @@ import {useSelector} from "react-redux";
 export default function Flights({flightStartTime, planeRef, viewerRef, registerEntity=()=>{}}){
     const routes = useSelector(state=>state.flight.routes);
     const flights = useSelector(state=>state.flight.flights);
-    const noiseVisible = useSelector(state=>state.flight.noiseVisible);
     const wallVisible = useSelector(state=>state.flight.wallVisible);
 
     // 对每个航班 memoize 其路径数据
@@ -66,12 +64,6 @@ export default function Flights({flightStartTime, planeRef, viewerRef, registerE
                             scale={0.05}
                         />
                     </Entity>
-                    {/* {noiseVisible && viewerReady && (
-                    <NoiseCirclesPrimitive
-                        viewerRef={viewerRef}
-                        posProp={props.posProp}
-                        flightStartTime={flightStartTime}
-                    />)} */}
                     {/* 已飞航迹墙 */}
                     {viewerReady && wallVisible && (
                         <FlownWall
