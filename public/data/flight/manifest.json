@@ -1,4 +1,12 @@
 [
   { "name": "sample_flight.json" },
-  { "name": "cz234.json" }
+  { "name": "cz234.json" },
+  { "name": "can001.json" },
+  { "name": "can002.json" },
+  { "name": "can003.json" },
+  { "name": "can004.json" },
+  { "name": "can005.json" },
+  { "name": "can006.json" },
+  { "name": "can007.json" },
+  { "name": "can008.json" }
 ] 
