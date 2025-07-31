@@ -3,27 +3,33 @@ import SideBar from "./Components/SideBar/SideBar";
 import CesiumMap from "./Components/CesiumMap/CesiumMap.jsx"
 
 import {Layout,Splitter} from "antd";
-import HeaderBar from "./Components/HeaderBar/HeaderBar";
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 
 import NavBar from "@/Components/NavBar/NavBar";
+import { initializeCustomRoutesData } from '@/util/InitializeCustomRoutes';
 
 const {Header} = Layout
 
 function App() {
-  const [sidebarMode, setSidebarMode] = useState('search');
+  const sidebarMode = useSelector(state => state.flight.activeMode);
   const [navExpanded, setNavExpanded] = useState(false);
-  
+
+  // 初始化自定义航线数据
+  useEffect(() => {
+    initializeCustomRoutesData();
+  }, []);
+
   return (
     <div className="App">
         <Layout className="Container">
             {/* 可展开的左侧功能导航栏 */}
-            <div style={{ 
+            <div style={{
                 position: 'fixed',
                 left: 0,
                 top: 0,
                 width: navExpanded ? '200px' : '60px',
-                height: '100vh', 
+                height: '100vh',
                 background: '#f5f5f5',
                 display: 'flex',
                 flexDirection: 'column',
@@ -32,28 +38,21 @@ function App() {
                 gap: '12px',
                 zIndex: 1000,
                 borderRight: '1px solid #d9d9d9',
-
                 overflow: 'hidden'
             }}>
                 <NavBar
-                    onModeChange={setSidebarMode} 
                     expanded={navExpanded}
                     onToggleExpand={() => setNavExpanded(!navExpanded)}
                 />
             </div>
-            
+
             {/* 主要内容区域，左边留出导航栏空间 */}
-            <div style={{ 
-                marginLeft: navExpanded ? '200px' : '60px', 
+            <div style={{
+                marginLeft: navExpanded ? '200px' : '60px',
                 height: '100vh',
                 transition: 'margin-left 0.3s ease'
             }}>
                 <Splitter layout="vertical">
-                    <Splitter.Panel defaultSize="17%" min="10%" max="20%">
-                        <Header className="Header" style={{ padding: 0}}>
-                            <HeaderBar />
-                        </Header>
-                    </Splitter.Panel>
                     <Splitter.Panel>
                         <Splitter
                             className="Dash"
@@ -65,7 +64,7 @@ function App() {
                                 max="70%"
                                 collapsible
                             >
-                                <SideBar mode={sidebarMode} onModeChange={setSidebarMode} />
+                                <SideBar mode={sidebarMode} />
                             </Splitter.Panel>
                             <Splitter.Panel>
                                 <CesiumMap/>
@@ -75,7 +74,7 @@ function App() {
                 </Splitter>
             </div>
         </Layout>
-    </div>
+      </div>
   );
 }
 

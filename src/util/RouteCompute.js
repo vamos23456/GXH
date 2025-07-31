@@ -15,6 +15,15 @@ import {
 } from "cesium";
 import * as Cesium from "cesium";
 
+
+export function toCarts(rawPoints=[]){
+    const result = [];
+    rawPoints.forEach((value,key)=>{
+        result.push(Cartesian3.fromDegrees(value.Lon,value.Lat,value.Alt))
+    })
+    return result;
+}
+
 /**
  * 根据路线点与速度生成 SampledPositionProperty
  * - 直线段: LinearApproximation，严格贴合
@@ -286,7 +295,7 @@ export function makeVelocityWithBank(posProp) {
     const LOOK_DT = 3;
     const MAX_DELTA = CMath.toRadians(15);
     const DELTA_TH = CMath.toRadians(0.2);
-    const SMOOTH_K = 0.12;
+    const SMOOTH_K = 0.3;
 
     let prevBank = 0;
 
