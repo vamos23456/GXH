@@ -40,6 +40,8 @@ export default function CesiumMap() {
     const shouldFly = useSelector(state=>state.flight.flightStart);
     const target = useSelector(state=>state.camera.target);
     const flightSpeed = useSelector(state=>state.flight.flightSpeed);
+    const noiseVisible = useSelector(state=>state.flight.noiseVisible);
+    const flights = useSelector(state=>state.flight.flights);
     const reset = useSelector(state=>state.flight.reset);
     const flightRoute = useSelector(state => state.flight.routes);
     const trackedFlightName = useSelector(state=>state.camera.trackedFlightName);
@@ -131,26 +133,145 @@ export default function CesiumMap() {
         };
     }, [viewerRef.current?.cesiumElement, performanceConfig, dispatch]);
 
-    // 根据是否跟踪实体动态调整滚轮缩放灵敏度
+    // 根据距离动态调整滚轮缩放灵敏度
     useEffect(() => {
         const viewer = viewerRef.current?.cesiumElement;
         if (!viewer) return;
 
         const controller = viewer.scene.screenSpaceCameraController;
+        
+        // 计算基于距离的缩放因子
+        const calculateZoomFactor = (distance) => {
+            // 分段设置，提供更精细的控制
+            if (distance < 10) {
+                // 超近距离：0.02-0.05，极慢缩放
+                return 0.02 + (distance / 10) * 0.03;
+            } else if (distance < 50) {
+                // 近距离：0.05-0.15
+                return 0.05 + ((distance - 10) / 40) * 0.1;
+            } else if (distance < 200) {
+                // 中近距离：0.15-0.5
+                return 0.15 + ((distance - 50) / 150) * 0.35;
+            } else if (distance < 1000) {
+                // 中距离：0.5-1.5
+                return 0.5 + ((distance - 200) / 800) * 1.0;
+            } else if (distance < 5000) {
+                // 中远距离：1.5-3.0
+                return 1.5 + ((distance - 1000) / 4000) * 1.5;
+            } else {
+                // 远距离：3.0-5.0，快速缩放
+                const maxDistance = 50000;
+                const clampedDistance = Math.min(distance, maxDistance);
+                return 3.0 + ((clampedDistance - 5000) / 45000) * 2.0;
+            }
+        };
+
+        // 清理函数数组，确保正确清理
+        const cleanupFunctions = [];
 
         if (trackedEntity) {
-            controller.zoomFactor = 0.1;          // 极低缩放速度，让滚轮更温和
-            controller.inertiaZoom = 0.1;         // 几乎没有惯性，快速停下
-            // 可根据需要限制最小/最大距离
+            console.log('[缩放] 开始跟踪，初始化动态缩放');
+            
+            // 节流变量 - 移到外部作用域
+            let lastUpdateTime = 0;
+            const UPDATE_THROTTLE = 100; // 100ms节流
+            
+            // 实时距离监听器
+            const updateZoomSettings = () => {
+                const now = Date.now();
+                if (now - lastUpdateTime < UPDATE_THROTTLE) return;
+                lastUpdateTime = now;
+                
+                if (!trackedEntity.position) return;
+                
+                const currentTime = viewer.clock.currentTime;
+                const entityPosition = trackedEntity.position.getValue(currentTime);
+                if (!entityPosition) return;
+                
+                const cameraPosition = viewer.camera.position;
+                const distance = Cartesian3.distance(cameraPosition, entityPosition);
+                
+                // 根据距离动态调整缩放因子
+                const zoomFactor = calculateZoomFactor(distance);
+                controller.zoomFactor = zoomFactor;
+                
+                // 根据距离计算惯性缩放
+                let inertiaZoom;
+                if (distance < 50) {
+                    // 超近距离：极低惯性
+                    inertiaZoom = 0.05;
+                } else if (distance < 200) {
+                    // 近距离：低惯性
+                    inertiaZoom = 0.1 + ((distance - 50) / 150) * 0.2;
+                } else if (distance < 1000) {
+                    // 中距离：中等惯性
+                    inertiaZoom = 0.3 + ((distance - 200) / 800) * 0.3;
+                } else {
+                    // 远距离：高惯性
+                    inertiaZoom = Math.min(0.9, 0.6 + ((distance - 1000) / 10000) * 0.3);
+                }
+                controller.inertiaZoom = inertiaZoom;
+                
+                // 调试信息（可选，开发时可启用）
+                if (process.env.NODE_ENV === 'development' && Math.random() < 0.02) {
+                    console.log(`[相机缩放] 距离: ${distance.toFixed(0)}m, 缩放因子: ${zoomFactor.toFixed(3)}, 惯性: ${inertiaZoom.toFixed(3)}`);
+                }
+            };
+            
+            // 设置基本参数
             controller.minimumZoomDistance = 5;
+            controller.maximumZoomDistance = 100000;
+            
+            // 立即执行一次
+            updateZoomSettings();
+            
+            // 监听相机变化
+            const cameraChangedListener = viewer.camera.changed.addEventListener(updateZoomSettings);
+            cleanupFunctions.push(() => {
+                viewer.camera.changed.removeEventListener(cameraChangedListener);
+                console.log('[缩放] 移除相机变化监听器');
+            });
+            
+            // 也监听时钟tick，确保跟踪时实时更新
+            const tickListener = viewer.clock.onTick.addEventListener(updateZoomSettings);
+            cleanupFunctions.push(() => {
+                viewer.clock.onTick.removeEventListener(tickListener);
+                console.log('[缩放] 移除时钟监听器');
+            });
+            
         } else {
+            console.log('[缩放] 取消跟踪，恢复默认缩放设置');
             // 恢复默认值
             controller.zoomFactor = 3.0;
             controller.inertiaZoom = 0.9;
             controller.minimumZoomDistance = 1.0;
+            controller.maximumZoomDistance = undefined;
         }
 
-    }, [trackedEntity]);
+        // 返回清理函数
+        return () => {
+            cleanupFunctions.forEach(cleanup => cleanup());
+        };
+
+    }, [trackedEntity, viewerRef.current?.cesiumElement]);
+    
+    // 额外的effect确保跟踪实体变化时立即更新缩放设置
+    useEffect(() => {
+        if (trackedEntity) {
+            const viewer = viewerRef.current?.cesiumElement;
+            if (viewer) {
+                const controller = viewer.scene.screenSpaceCameraController;
+                console.log('[缩放] 跟踪实体变化，强制重新初始化缩放设置');
+                
+                // 强制重置一次以确保设置生效
+                setTimeout(() => {
+                    controller.minimumZoomDistance = 5;
+                    controller.maximumZoomDistance = 100000;
+                    console.log('[缩放] 延迟初始化完成');
+                }, 100);
+            }
+        }
+    }, [trackedEntity?.id, viewerRef.current?.cesiumElement]);
 
     // 强制 Cesium Viewer 跟踪选中的飞机实体
     useEffect(() => {
@@ -184,6 +305,15 @@ export default function CesiumMap() {
     const flightStartTimeJulian = useMemo(() => {
         return flightStartTime ? JulianDate.fromIso8601(flightStartTime) : JulianDate.now();
     }, [flightStartTime]);
+
+    // 根据 trackedEntity 获取其航线点数组，供 NoiseVisualization 使用
+    const currentFlightRoute = useMemo(()=>{
+        if(!trackedFlightName) return null;
+        const flight = flights.find(f=>f.name===trackedFlightName);
+        if(!flight) return null;
+        const key = flight.route.endsWith('.csv') ? flight.route : `${flight.route}.csv`;
+        return flightRoute[key];
+    },[trackedFlightName, flights, flightRoute]);
 
   return (
     <div style={{height: "100%"}}>
@@ -235,14 +365,16 @@ export default function CesiumMap() {
               }} 
           />
 
-          {/* 噪音可视化组件 */}
-          {/*<NoiseVisualization*/}
-          {/*    posProp={posProp}*/}
-          {/*    flightRoute={flightRoute}*/}
-          {/*    shouldFly={shouldFly}*/}
-          {/*    flightStartTime={flightStartTime}*/}
-          {/*    viewerRef={viewerRef}*/}
-          {/*/>*/}
+          {/* 噪音可视化 */}
+          {noiseVisible && trackedEntity && (
+              <NoiseVisualization
+                  posProp={trackedEntity.position}
+                  flightRoute={currentFlightRoute}
+                  shouldFly={shouldFly}
+                  flightStartTime={flightStartTimeJulian}
+                  viewerRef={viewerRef}
+              />
+          )}
           <Clock
               startTime={flightStartTimeJulian}
               currentTime={flightStartTimeJulian}

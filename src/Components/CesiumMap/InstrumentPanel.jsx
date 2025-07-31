@@ -7,7 +7,9 @@ export default function InstrumentPanel({ viewerRef, trackedEntity }) {
     altitude: 0, // m
     heading: 0, // deg
     pitch: 0, // deg
-    roll: 0 // deg
+    roll: 0, // deg
+    cameraDistance: 0, // m
+    zoomFactor: 1.0 // 当前缩放因子
   });
 
   const prevPosRef = useRef(null);
@@ -83,7 +85,20 @@ export default function InstrumentPanel({ viewerRef, trackedEntity }) {
         speed = 0.7 * infoRef.current.speed + 0.3 * speed;
       }
 
-      const newInfo = { speed, altitude, heading, pitch, roll };
+      // Camera distance and zoom factor
+      let cameraDistance = infoRef.current.cameraDistance;
+      let zoomFactor = infoRef.current.zoomFactor;
+      
+      if (viewer && viewer.camera && position) {
+        const cameraPosition = viewer.camera.position;
+        cameraDistance = Cartesian3.distance(cameraPosition, position);
+        
+        // 获取当前缩放因子
+        const controller = viewer.scene.screenSpaceCameraController;
+        zoomFactor = controller.zoomFactor || 1.0;
+      }
+
+      const newInfo = { speed, altitude, heading, pitch, roll, cameraDistance, zoomFactor };
       infoRef.current = newInfo;
       setInfo(newInfo);
     }
@@ -144,6 +159,12 @@ export default function InstrumentPanel({ viewerRef, trackedEntity }) {
       <div>HDG: {getHeadingText(info.heading)} ({getCompass(info.heading)})</div>
       <div>PCH: {info.pitch.toFixed(1)}°</div>
       <div>RLL: {info.roll.toFixed(1)}°</div>
+      <div style={{borderTop: '1px solid rgba(0,255,0,0.3)', marginTop: '4px', paddingTop: '4px'}}>
+        <div>CAM: {info.cameraDistance < 1000 ? 
+          `${info.cameraDistance.toFixed(0)}m` : 
+          `${(info.cameraDistance/1000).toFixed(1)}km`}</div>
+        <div>ZOOM: {info.zoomFactor.toFixed(2)}x</div>
+      </div>
     </div>
   );
 } 

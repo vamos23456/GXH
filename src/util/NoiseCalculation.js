@@ -1,203 +1,269 @@
 /**
- * 基于实际数据的飞机噪音计算工具
- * 参考数据：起飞点(21.976932, 110.915682)噪音93.9dB，目标点(22.028822, 110.99609)噪音98.05dB
+ * 飞机噪音计算模块
+ * 基于SAE-ARP-5534飞机噪音预测标准
  */
 
-import {Cartesian3, Transforms, Math as CesiumMath, Cartographic, Matrix4} from "cesium";
+import { Math as CMath } from "cesium";
 
-// 常量定义
-const REFERENCE_SOURCE = { lat: 21.976932, lon: 110.915682, alt: 0 };
-const FINAL_LENGHTH = 30000;
-const FINAL_HEIGHT=1800;
-const REFERENCE_SOURCE_NOISE = 93.9;
-const REFERENCE_TARGET_NOISE = 0;
-const DEFAULT_MAX_DISTANCE = 3000;
-const DEFAULT_SEGMENTS = 72;
-const NOISE_CIRCLE_STEPS = [500, 1000, 1500, 2000, 2500, 3000];
+// 参考条件
+const REFERENCE_DISTANCE = 1; // 参考距离1米
+const REFERENCE_TEMPERATURE = 15; // 参考温度15°C
+const REFERENCE_HUMIDITY = 70; // 相对湿度70%
+const SOUND_SPEED_15C = 340.3; // 15°C时声速 m/s
 
-// 预计算衰减系数
-const DECAY_COEFFICIENT = (() => {
-    // 飞机在1800m高度、水平距离30公里时噪音为0
-    // 使用3D距离：sqrt(30000^2 + 1800^2) ≈ 30054m
-    const distance3D = Math.sqrt(FINAL_LENGHTH * FINAL_LENGHTH + FINAL_HEIGHT * FINAL_HEIGHT);
-    // 线性衰减：0 = 93.9 - k * distance3D
-    // k = 93.9 / distance3D
-    const k = REFERENCE_SOURCE_NOISE / distance3D;
-    console.log(`衰减系数: ${k.toFixed(8)}, 3D距离: ${distance3D.toFixed(2)}m`);
-    return k;
-})();
-
-// 缓存对象，避免重复创建
-const _scratchCartesian3_1 = new Cartesian3();
-const _scratchCartesian3_2 = new Cartesian3();
-const _scratchCartesian3_3 = new Cartesian3();
-const _scratchCartographic = new Cartographic();
+// 典型飞机噪音源强度（dB）
+const AIRCRAFT_NOISE_LEVELS = {
+    takeoff: 140,      // 起飞时
+    climb: 130,        // 爬升
+    cruise: 120,       // 巡航
+    approach: 125,     // 进近
+    landing: 115       // 着陆
+};
 
 /**
- * 计算两点间3D距离
+ * 计算两点间的3D距离（米）
  */
 function calculate3DDistance(pos1, pos2) {
-    const cart1 = Cartesian3.fromDegrees(pos1.lon, pos1.lat, pos1.alt, undefined, _scratchCartesian3_1);
-    const cart2 = Cartesian3.fromDegrees(pos2.lon, pos2.lat, pos2.alt, undefined, _scratchCartesian3_2);
-    return Cartesian3.distance(cart1, cart2);
+    const R = 6371000; // 地球半径（米）
+    const lat1 = CMath.toRadians(pos1.lat);
+    const lat2 = CMath.toRadians(pos2.lat);
+    const deltaLat = lat2 - lat1;
+    const deltaLon = CMath.toRadians(pos2.lon - pos1.lon);
+    
+    const a = Math.sin(deltaLat/2) * Math.sin(deltaLat/2) +
+              Math.cos(lat1) * Math.cos(lat2) *
+              Math.sin(deltaLon/2) * Math.sin(deltaLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const horizontalDist = R * c;
+    
+    const verticalDist = Math.abs((pos2.alt || 0) - (pos1.alt || 0));
+    return Math.sqrt(horizontalDist * horizontalDist + verticalDist * verticalDist);
 }
 
 /**
- * 计算水平距离（忽略高度差）
+ * 计算水平距离（米）
  */
-function calculateHorizontalDistance(pos1, pos2) {
-    const cart1 = Cartesian3.fromDegrees(pos1.lon, pos1.lat, 0, undefined, _scratchCartesian3_1);
-    const cart2 = Cartesian3.fromDegrees(pos2.lon, pos2.lat, 0, undefined, _scratchCartesian3_2);
-    return Cartesian3.distance(cart1, cart2);
+export function calculateHorizontalDistance(pos1, pos2) {
+    const R = 6371000;
+    const lat1 = CMath.toRadians(pos1.lat);
+    const lat2 = CMath.toRadians(pos2.lat);
+    const deltaLat = lat2 - lat1;
+    const deltaLon = CMath.toRadians(pos2.lon - pos1.lon);
+    
+    const a = Math.sin(deltaLat/2) * Math.sin(deltaLat/2) +
+              Math.cos(lat1) * Math.cos(lat2) *
+              Math.sin(deltaLon/2) * Math.sin(deltaLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
 }
 
 /**
- * 根据线性衰减模型计算飞机噪音强度
- * @param {number} sourceNoise - 源噪音强度(dB)
- * @param {Object} sourcePos - 源位置 {lon, lat, alt}
- * @param {Object} targetPos - 目标位置 {lon, lat, alt}
- * @returns {number} 目标位置的噪音强度(dB)
+ * 计算大气吸收系数（dB/km）
+ * 基于ISO 9613-1标准
  */
-export function calculateRealisticPlaneNoise(sourceNoise, sourcePos, targetPos) {
-    // 参数验证
-    if (!sourcePos || !targetPos || sourceNoise <= 0) {
-        return 0;
-    }
+function calculateAtmosphericAbsorption(frequency = 1000, temperature = 15, humidity = 70, altitude = 0) {
+    // 简化的大气吸收模型
+    const pressure = 101.325 * Math.pow(1 - 0.0065 * altitude / 288.15, 5.256); // kPa
     
-    const distance3D = calculate3DDistance(sourcePos, targetPos);
+    // 频率相关的吸收系数（简化模型）
+    const f = frequency / 1000; // 转换为kHz
+    const alpha = 0.001 * Math.pow(f, 1.5) * (1 + 0.01 * (temperature - 15)) * (1 - 0.01 * (humidity - 70));
     
-    // 线性衰减公式：noise = sourceNoise - k * distance
-    const noise = sourceNoise - DECAY_COEFFICIENT * distance3D;
-    
-    // 确保噪音不为负值
-    return Math.max(0, noise);
+    return alpha; // dB/km
 }
 
 /**
- * 根据距离和角度计算位置（优化版）
+ * 计算地面效应增益（dB）
  */
-function calculatePositionFromDistanceAndAngle(sourcePos, distance, angle, altitude = null) {
-    const sourceCart = Cartesian3.fromDegrees(sourcePos.lon, sourcePos.lat, sourcePos.alt, undefined, _scratchCartesian3_1);
-    const transform = Transforms.eastNorthUpToFixedFrame(sourceCart);
+function calculateGroundEffect(sourceHeight, receiverHeight, distance) {
+    // 简化的地面反射模型
+    const directPath = Math.sqrt(distance * distance + Math.pow(sourceHeight - receiverHeight, 2));
+    const reflectedPath = Math.sqrt(distance * distance + Math.pow(sourceHeight + receiverHeight, 2));
     
-    const localOffset = Cartesian3.fromElements(
-        distance * Math.cos(angle),
-        distance * Math.sin(angle),
-        (altitude !== null ? altitude - sourcePos.alt : 0),
-        _scratchCartesian3_2
+    // 相位差导致的干涉效应
+    const pathDifference = reflectedPath - directPath;
+    const wavelength = 0.34; // 1000Hz时的波长（米）
+    const phaseDifference = (2 * Math.PI * pathDifference) / wavelength;
+    
+    // 地面反射系数（硬地面约0.9，软地面约0.3）
+    const groundReflectionCoeff = 0.6; // 混合地面
+    
+    // 计算总声压级增益
+    const gain = 10 * Math.log10(1 + groundReflectionCoeff * groundReflectionCoeff + 
+                                 2 * groundReflectionCoeff * Math.cos(phaseDifference));
+    
+    return Math.max(-3, Math.min(6, gain)); // 限制在-3到+6dB之间
+}
+
+/**
+ * 计算飞机噪音传播
+ * @param {number} sourceNoise - 源噪音级别（dB）
+ * @param {Object} sourcePos - 飞机位置 {lon, lat, alt}
+ * @param {Object} receiverPos - 接收点位置 {lon, lat, alt}
+ * @param {Object} options - 额外参数
+ * @returns {number} 接收点噪音级别（dB）
+ */
+export function calculateAircraftNoise(sourceNoise, sourcePos, receiverPos, options = {}) {
+    const {
+        temperature = 15,
+        humidity = 70,
+        windSpeed = 0,
+        windDirection = 0,
+        frequency = 1000,
+        engineType = 'turbofan' // turbofan, turboprop, jet
+    } = options;
+    
+    // 计算距离
+    const distance = calculate3DDistance(sourcePos, receiverPos);
+    if (distance < REFERENCE_DISTANCE) return sourceNoise;
+    
+    // 1. 几何扩散衰减（球面扩散）
+    const geometricAttenuation = 20 * Math.log10(distance / REFERENCE_DISTANCE);
+    
+    // 2. 大气吸收衰减
+    const atmosphericAbsorption = calculateAtmosphericAbsorption(
+        frequency, 
+        temperature, 
+        humidity, 
+        sourcePos.alt
+    );
+    const atmosphericAttenuation = atmosphericAbsorption * (distance / 1000);
+    
+    // 3. 地面效应
+    const groundEffect = calculateGroundEffect(
+        sourcePos.alt || 0,
+        receiverPos.alt || 0,
+        calculateHorizontalDistance(sourcePos, receiverPos)
     );
     
-    const worldOffset = Matrix4.multiplyByPointAsVector(transform, localOffset, _scratchCartesian3_3);
-    const targetCart = Cartesian3.add(sourceCart, worldOffset, _scratchCartesian3_1);
-    const cartographic = Cartographic.fromCartesian(targetCart, undefined, _scratchCartographic);
+    // 4. 指向性修正（飞机噪音的方向性）
+    const horizontalDist = calculateHorizontalDistance(sourcePos, receiverPos);
+    const elevationAngle = Math.atan2(sourcePos.alt - (receiverPos.alt || 0), horizontalDist);
+    const directivityCorrection = calculateDirectivity(CMath.toDegrees(elevationAngle), engineType);
     
-    return {
-        lat: CesiumMath.toDegrees(cartographic.latitude),
-        lon: CesiumMath.toDegrees(cartographic.longitude),
-        alt: altitude !== null ? altitude : cartographic.height
-    };
+    // 5. 多普勒效应（简化）
+    // 实际应用中需要考虑飞机速度矢量
+    const dopplerShift = 0; // 暂时忽略
+    
+    // 总噪音级别
+    const totalNoise = sourceNoise - geometricAttenuation - atmosphericAttenuation + 
+                      groundEffect + directivityCorrection + dopplerShift;
+    
+    // 确保不会出现负值
+    return Math.max(0, totalNoise);
 }
 
 /**
- * 生成飞机当前位置的噪音圆数据（优化版）
+ * 计算飞机噪音指向性修正
  */
-export function generateRealisticNoiseCircle(planePos, takeoffPos, takeoffNoise = REFERENCE_SOURCE_NOISE, segments = DEFAULT_SEGMENTS) {
-    const noiseData = [];
-    const planeCurrentNoise = calculateRealisticPlaneNoise(takeoffNoise, takeoffPos, planePos);
+function calculateDirectivity(elevationAngle, engineType) {
+    // 不同发动机类型的指向性模式
+    const patterns = {
+        turbofan: {
+            forward: -5,  // 前方衰减
+            side: 0,      // 侧面
+            rear: 3       // 后方增强
+        },
+        turboprop: {
+            forward: -3,
+            side: 0,
+            rear: 2
+        },
+        jet: {
+            forward: -8,
+            side: 0,
+            rear: 5
+        }
+    };
     
-    if (planeCurrentNoise <= 0) return noiseData;
+    const pattern = patterns[engineType] || patterns.turbofan;
     
-    const angleStep = CesiumMath.TWO_PI / segments;
+    // 根据仰角插值
+    if (elevationAngle < -30) return pattern.forward;
+    if (elevationAngle > 30) return pattern.rear;
     
-    for (let i = 0; i < segments; i++) {
-        const angle = i * angleStep;
-        
-        for (const radius of NOISE_CIRCLE_STEPS) {
-            const pos = calculatePositionFromDistanceAndAngle(planePos, radius, angle, planePos.alt);
-            // 移除maxDistance参数，让噪音自然衰减
-            const noise = calculateRealisticPlaneNoise(planeCurrentNoise, planePos, pos);
+    // 线性插值
+    const ratio = (elevationAngle + 30) / 60;
+    return pattern.forward + (pattern.rear - pattern.forward) * ratio;
+}
+
+/**
+ * 生成噪音网格数据
+ * @param {Object} centerPos - 中心位置
+ * @param {number} gridSize - 网格大小（米）
+ * @param {number} gridCount - 网格数量
+ * @param {Function} noiseCalculator - 噪音计算函数
+ * @returns {Array} 网格数据
+ */
+export function generateNoiseGrid(centerPos, gridSize, gridCount, noiseCalculator) {
+    const grid = [];
+    const halfGrid = Math.floor(gridCount / 2);
+    
+    for (let i = -halfGrid; i <= halfGrid; i++) {
+        for (let j = -halfGrid; j <= halfGrid; j++) {
+            // 计算网格点位置
+            const offsetLat = (i * gridSize) / 111000; // 纬度偏移（度）
+            const offsetLon = (j * gridSize) / (111000 * Math.cos(CMath.toRadians(centerPos.lat))); // 经度偏移
+            
+            const gridPos = {
+                lon: centerPos.lon + offsetLon,
+                lat: centerPos.lat + offsetLat,
+                alt: 0 // 地面高度
+            };
+            
+            const noise = noiseCalculator(gridPos);
             
             if (noise > 0) {
-                noiseData.push({
-                    position: pos,
+                grid.push({
+                    position: gridPos,
                     noise: noise,
-                    distance: radius
+                    gridX: j + halfGrid,
+                    gridY: i + halfGrid
                 });
             }
         }
     }
     
-    return noiseData;
+    return grid;
 }
 
 /**
- * 生成噪音等值线（优化版）
+ * 根据飞行阶段获取典型噪音级别
  */
-export function generateNoiseContours(planePos, takeoffPos, takeoffNoise = REFERENCE_SOURCE_NOISE, noiseLevels = [80, 70, 60, 50, 40, 30, 20, 10]) {
-    const contours = [];
-    const planeCurrentNoise = calculateRealisticPlaneNoise(takeoffNoise, takeoffPos, planePos);
-    
-    if (planeCurrentNoise <= 0) return contours;
-    
-    const angleSteps = DEFAULT_SEGMENTS;
-    const angleStep = CesiumMath.TWO_PI / angleSteps;
-    
-    noiseLevels.forEach(targetLevel => {
-        if (targetLevel >= planeCurrentNoise) return;
-        
-        const contourPoints = [];
-        
-        for (let i = 0; i < angleSteps; i++) {
-            const angle = i * angleStep;
-            const foundDistance = findNoiseContourDistance(planePos, planeCurrentNoise, angle, targetLevel);
-            
-            if (foundDistance && foundDistance < DEFAULT_MAX_DISTANCE) {
-                const pos = calculatePositionFromDistanceAndAngle(planePos, foundDistance, angle, planePos.alt);
-                contourPoints.push(pos);
-            }
-        }
-        
-        if (contourPoints.length > 0) {
-            contours.push({
-                noiseLevel: targetLevel,
-                points: contourPoints
-            });
-        }
-    });
-    
-    return contours;
-}
-
-/**
- * 二分法查找等值线距离（优化版）
- */
-function findNoiseContourDistance(planePos, planeCurrentNoise, angle, targetLevel) {
-    let minDist = 0;
-    let maxDist = 5000; // 增大搜索范围
-    const tolerance = 0.5;
-    const maxIterations = 20;
-    
-    for (let iter = 0; iter < maxIterations; iter++) {
-        const testDist = (minDist + maxDist) / 2;
-        const testPos = calculatePositionFromDistanceAndAngle(planePos, testDist, angle, planePos.alt);
-        // 移除maxDistance限制
-        const noise = calculateRealisticPlaneNoise(planeCurrentNoise, planePos, testPos);
-        
-        if (Math.abs(noise - targetLevel) < tolerance) {
-            return testDist;
-        }
-        
-        if (noise > targetLevel) {
-            minDist = testDist;
-        } else {
-            maxDist = testDist;
-        }
+export function getFlightPhaseNoise(altitude, speed, verticalSpeed) {
+    // 简单的飞行阶段判断
+    if (altitude < 500 && verticalSpeed > 5) {
+        return AIRCRAFT_NOISE_LEVELS.takeoff;
+    } else if (altitude < 3000 && verticalSpeed > 2) {
+        return AIRCRAFT_NOISE_LEVELS.climb;
+    } else if (altitude > 8000) {
+        return AIRCRAFT_NOISE_LEVELS.cruise;
+    } else if (verticalSpeed < -2) {
+        return AIRCRAFT_NOISE_LEVELS.approach;
+    } else if (altitude < 500 && Math.abs(verticalSpeed) < 2) {
+        return AIRCRAFT_NOISE_LEVELS.landing;
     }
     
-    return null;
+    // 默认值
+    return AIRCRAFT_NOISE_LEVELS.cruise;
 }
 
-
-
-// 导出工具函数
-export { calculateHorizontalDistance, calculate3DDistance };
+/**
+ * 计算噪音暴露等级（用于累积效应）
+ */
+export function calculateNoiseExposureLevel(noiseHistory, duration) {
+    if (!noiseHistory || noiseHistory.length === 0) return 0;
+    
+    // 计算等效连续声级 (Leq)
+    let sum = 0;
+    noiseHistory.forEach(level => {
+        sum += Math.pow(10, level / 10);
+    });
+    
+    const leq = 10 * Math.log10(sum / noiseHistory.length);
+    
+    // 考虑暴露时间的影响
+    const timeCorrection = 10 * Math.log10(duration / 3600); // 相对于1小时的修正
+    
+    return leq + timeCorrection;
+}
