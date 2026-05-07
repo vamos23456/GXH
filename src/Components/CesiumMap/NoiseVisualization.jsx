@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { PointPrimitiveCollection } from "resium";
 import {
     Cartesian3,
@@ -7,15 +7,32 @@ import {
     Math as CMath,
     JulianDate,
     Transforms,
-    Matrix4,
-    SampledPositionProperty
+    Matrix4
 } from "cesium";
-import {
-    calculateAircraftNoise,
-    generateNoiseGrid,
-    getFlightPhaseNoise,
-    calculateHorizontalDistance
-} from "@/util/NoiseCalculation";
+import { getAircraftNoise, getAircraftNoiseBatch } from "@/services/algorithmService";
+
+function calculateHorizontalDistanceMeters(pos1, pos2) {
+    const R = 6371008.8;
+    const lat1 = CMath.toRadians(pos1.lat);
+    const lat2 = CMath.toRadians(pos2.lat);
+    const lon1 = CMath.toRadians(pos1.lon);
+    const lon2 = CMath.toRadians(pos2.lon);
+    const dLat = lat2 - lat1;
+    const dLon = lon2 - lon1;
+    const a = Math.sin(dLat / 2) ** 2
+        + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
+
+function getFlightPhaseSourceNoise(altitude, verticalSpeed) {
+    if (altitude < 500 && verticalSpeed > 5) return 140;
+    if (altitude < 3000 && verticalSpeed > 2) return 120;
+    if (altitude > 8000) return 100;
+    if (verticalSpeed < -2) return 110;
+    if (altitude < 500 && Math.abs(verticalSpeed) < 2) return 115;
+    return 100;
+}
 
 // 颜色刻度（保持与原版一致）
 const NOISE_COLOR_SCALE = [
@@ -57,11 +74,11 @@ export default function NoiseVisualization({
     posProp,
     shouldFly,
     flightStartTime,
-    sampleDist = 50, // 增加采样距离以减少点数
-    noiseThreshold = 10, // 大幅降低阈值以显示更多变化
+    sampleDist = 80, // 增加采样距离以减少点数
+    noiseThreshold = 15, // 提高阈值减少显示的点
     getSourceNoise,
-    maxRadius = 1500, // 限制最大半径
-    maxPoints = 500   // 限制最大点数
+    maxRadius = 1000, // 减小最大半径
+    maxPoints = 200   // 减少最大点数
 }) {
     // UI 状态（限频更新）
     const [currentPlanePos, setCurrentPlanePos] = useState(null);
@@ -79,6 +96,65 @@ export default function NoiseVisualization({
     const lastPositionRef = useRef(null);
     const lastSourceNoiseRef = useRef(0);
     const animationFrameRef = useRef(null);
+    const backendNoiseRef = useRef(null);
+    const smoothedNoiseRef = useRef(0);
+    const backendNoiseInflightRef = useRef(false);
+    const lastBackendNoiseCallRef = useRef(0);
+    const backendGridNoiseRef = useRef([]);
+    const backendGridInflightRef = useRef(false);
+    const lastBackendGridCallRef = useRef(0);
+
+    const ringTemplate = useMemo(() => {
+        const templates = [];
+        let totalPoints = 0;
+        for (let r = sampleDist; r < maxRadius && totalPoints < maxPoints; r += sampleDist) {
+            const circ = 2 * Math.PI * r;
+            const nPts = Math.max(4, Math.ceil(circ / (sampleDist * 3)));
+            const maxPtsPerCircle = Math.min(nPts, Math.ceil((maxPoints - totalPoints) / 3));
+            if (maxPtsPerCircle <= 0) break;
+            const points = [];
+            for (let i = 0; i < maxPtsPerCircle && totalPoints < maxPoints; i++) {
+                const ang = (i / maxPtsPerCircle) * 2 * Math.PI;
+                points.push({
+                    x: r * Math.cos(ang),
+                    y: r * Math.sin(ang),
+                    pixelSize: Math.max(2, Math.min(6, 8 - r / 200)),
+                });
+                totalPoints++;
+            }
+            templates.push({ r, points });
+        }
+        return templates;
+    }, [sampleDist, maxRadius, maxPoints]);
+
+    const applyNoisePoints = useCallback((collection, points) => {
+        if (!collection || collection.isDestroyed()) return;
+        const existingLength = collection.length;
+        const nextLength = points.length;
+
+        for (let i = 0; i < nextLength; i++) {
+            const p = points[i];
+            if (i < existingLength) {
+                const prim = collection.get(i);
+                prim.show = true;
+                prim.position = p.position;
+                prim.pixelSize = p.pixelSize;
+                prim.color = p.color;
+            } else {
+                collection.add({
+                    show: true,
+                    position: p.position,
+                    pixelSize: p.pixelSize,
+                    color: p.color
+                });
+            }
+        }
+
+        for (let i = nextLength; i < existingLength; i++) {
+            const prim = collection.get(i);
+            prim.show = false;
+        }
+    }, []);
 
     // 启用显式渲染（只做一次）
     useEffect(() => {
@@ -110,22 +186,6 @@ export default function NoiseVisualization({
         const collection = collectionRef.current?.cesiumElement;
         if (!collection || collection.isDestroyed()) return;
 
-        // 检查是否有显著变化
-        if (lastPositionRef.current) {
-            const distance = Cartesian3.distance(planePosition, lastPositionRef.current);
-            const noiseDiff = Math.abs(sourceNoise - lastSourceNoiseRef.current);
-
-            // 如果变化很小，跳过更新
-            if (distance < 100 && noiseDiff < 10) {
-                return;
-            }
-        }
-
-        // 清空旧点
-        if (!collection.isDestroyed()) {
-            collection.removeAll();
-        }
-
         // 缓存当前位置和噪音
         lastPositionRef.current = planePosition.clone();
         lastSourceNoiseRef.current = sourceNoise;
@@ -136,30 +196,13 @@ export default function NoiseVisualization({
         const enuMat = Transforms.eastNorthUpToFixedFrame(groundCart, undefined, new Matrix4());
 
         let totalPoints = 0;
+        const pointDrafts = [];
+        const receiverPositions = [];
 
-        // 使用更大的采样距离和更少的圈数
-        for (let r = sampleDist; r < maxRadius && totalPoints < maxPoints; r += sampleDist * 2) {
-            // 计算噪音衰减
-            const geometricAtt = 20 * Math.log10(Math.max(1, r));
-            const atmosAtt = r * 0.005;
-            const noise = sourceNoise - (geometricAtt + atmosAtt);
-
-            if (noise < noiseThreshold) {
-                break;
-            }
-
-            // 计算每圈的点数
-            const circ = 2 * Math.PI * r;
-            const nPts = Math.max(4, Math.ceil(circ / (sampleDist * 3))); // 减少点数
-            const maxPtsPerCircle = Math.min(nPts, Math.ceil((maxPoints - totalPoints) / 3));
-
-            if (maxPtsPerCircle <= 0) break;
-
-            const color = getColorForNoise(noise);
-
-            for (let i = 0; i < maxPtsPerCircle && totalPoints < maxPoints; i++) {
-                const ang = (i / maxPtsPerCircle) * 2 * Math.PI;
-                const local = new Cartesian3(r * Math.cos(ang), r * Math.sin(ang), 0);
+        for (const ring of ringTemplate) {
+            for (const templatePoint of ring.points) {
+                if (totalPoints >= maxPoints) break;
+                const local = new Cartesian3(templatePoint.x, templatePoint.y, 0);
                 const worldFlat = Matrix4.multiplyByPoint(enuMat, local, new Cartesian3());
 
                 // 简化高度计算
@@ -168,17 +211,88 @@ export default function NoiseVisualization({
                 carto.height = terrainH + 1;
                 const world = Cartesian3.fromRadians(carto.longitude, carto.latitude, carto.height);
 
-                if (!collection.isDestroyed()) {
-                    collection.add({
-                        position: world,
-                        pixelSize: Math.max(2, Math.min(6, 8 - r / 200)), // 根据距离调整大小
-                        color: color
-                    });
-                }
+                pointDrafts.push({
+                    position: world,
+                    pixelSize: templatePoint.pixelSize
+                });
+                receiverPositions.push({
+                    lon: CMath.toDegrees(carto.longitude),
+                    lat: CMath.toDegrees(carto.latitude),
+                    alt: 0
+                });
                 totalPoints++;
-            }
+            }            
         }
-    }, [viewerRef, sampleDist, noiseThreshold, maxRadius, maxPoints]);
+
+        const pointCount = pointDrafts.length;
+        const backendNoises = backendGridNoiseRef.current;
+        const noises = [];
+        for (let i = 0; i < pointCount; i++) {
+            const p = pointDrafts[i];
+            const backendNoise = backendNoises[i];
+            if (Number.isFinite(backendNoise)) {
+                noises.push(backendNoise);
+                continue;
+            }
+            const cartoDraft = Cartographic.fromCartesian(p.position);
+            const recv = {
+                lon: CMath.toDegrees(cartoDraft.longitude),
+                lat: CMath.toDegrees(cartoDraft.latitude),
+                alt: 0
+            };
+            const planeCarto = Cartographic.fromCartesian(planePosition);
+            const sourcePos = {
+                lon: CMath.toDegrees(planeCarto.longitude),
+                lat: CMath.toDegrees(planeCarto.latitude),
+                alt: planeCarto.height || 0
+            };
+            const noise = sourceNoise - (20 * Math.log10(Math.max(1, calculateHorizontalDistanceMeters(sourcePos, recv))) + 2.0);
+            noises.push(noise);
+        }
+
+        const points = [];
+        for (let i = 0; i < pointCount; i++) {
+            const noise = noises[i];
+            if (noise < noiseThreshold) continue;
+            points.push({
+                position: pointDrafts[i].position,
+                pixelSize: pointDrafts[i].pixelSize,
+                color: getColorForNoise(noise)
+            });
+        }
+        applyNoisePoints(collection, points);
+
+        const now = Date.now();
+        const shouldCallBatch =
+            !backendGridInflightRef.current &&
+            now - lastBackendGridCallRef.current >= 300 && // 从120ms增加到300ms
+            receiverPositions.length > 0;
+        if (shouldCallBatch) {
+            const planeCarto = Cartographic.fromCartesian(planePosition);
+            const sourcePos = {
+                lon: CMath.toDegrees(planeCarto.longitude),
+                lat: CMath.toDegrees(planeCarto.latitude),
+                alt: planeCarto.height || 0
+            };
+            backendGridInflightRef.current = true;
+            lastBackendGridCallRef.current = now;
+            getAircraftNoiseBatch(
+                sourceNoise,
+                sourcePos,
+                receiverPositions,
+                { temperature: 15, humidity: 70, frequency: 1000 }
+            )
+                .then((result) => {
+                    backendGridNoiseRef.current = result;
+                })
+                .catch((error) => {
+                    console.error("Python noise batch failed:", error);
+                })
+                .finally(() => {
+                    backendGridInflightRef.current = false;
+                });
+        }
+    }, [viewerRef, noiseThreshold, maxPoints, applyNoisePoints, ringTemplate]);
 
     // —— Tick 仅在 shouldFly 时订阅 ——
     useEffect(() => {
@@ -192,12 +306,41 @@ export default function NoiseVisualization({
 
         const updateNoiseLevel = (lonLatAlt) => {
             // 示例：根据阶段给一个源噪声
-            const estSource = getFlightPhaseNoise(lonLatAlt.alt, speedRef.current, verticalSpeedRef.current);
+            const estSource = getFlightPhaseSourceNoise(lonLatAlt.alt, verticalSpeedRef.current);
             currentSourceNoiseRef.current = estSource;
             // 与地面参考点的传播（此处可替换为你应用的接收点）
             const recv = { lon: lonLatAlt.lon, lat: lonLatAlt.lat, alt: 0 };
-            const L = calculateAircraftNoise(estSource, lonLatAlt, recv, { temperature: 15, humidity: 70, frequency: 1000 });
-            return L;
+            const options = { temperature: 15, humidity: 70, frequency: 1000 };
+
+            const now = Date.now();
+            const shouldCallBackend =
+                !backendNoiseInflightRef.current && now - lastBackendNoiseCallRef.current >= 200; // 从100ms增加到200ms
+
+            if (shouldCallBackend) {
+                backendNoiseInflightRef.current = true;
+                lastBackendNoiseCallRef.current = now;
+                getAircraftNoise(estSource, lonLatAlt, recv, options)
+                    .then((noise) => {
+                        backendNoiseRef.current = noise;
+                    })
+                    .catch((error) => {
+                        console.error("Python noise calc failed:", error);
+                        backendNoiseRef.current = null;
+                    })
+                    .finally(() => {
+                        backendNoiseInflightRef.current = false;
+                    });
+            }
+
+            const targetNoise = Number.isFinite(backendNoiseRef.current)
+                ? backendNoiseRef.current
+                : (currentNoiseLevel || estSource);
+            if (!Number.isFinite(smoothedNoiseRef.current) || smoothedNoiseRef.current <= 0) {
+                smoothedNoiseRef.current = targetNoise;
+            } else {
+                smoothedNoiseRef.current = smoothedNoiseRef.current + (targetNoise - smoothedNoiseRef.current) * 0.18;
+            }
+            return smoothedNoiseRef.current;
         };
 
         const tickCallback = () => {
@@ -218,7 +361,7 @@ export default function NoiseVisualization({
             if (prev) {
                 const dt = JulianDate.secondsDifference(time, prev.time);
                 if (dt > 0.01) {
-                    const dH = calculateHorizontalDistance(prev.pos, cur);
+                    const dH = calculateHorizontalDistanceMeters(prev.pos, cur);
                     speedRef.current = (dH / dt) * 3.6;               // km/h
                     verticalSpeedRef.current = (cur.alt - prev.pos.alt) / dt; // m/s
                 }
@@ -268,7 +411,7 @@ export default function NoiseVisualization({
 
         const startUpdateLoop = () => {
             let lastUpdateTime = 0;
-            const UPDATE_INTERVAL = 1000; // 1秒更新一次
+            const UPDATE_INTERVAL = 100; // ~10fps 刷新噪音图，进一步减少性能消耗
 
             const updateNoise = () => {
                 const now = Date.now();
@@ -287,9 +430,12 @@ export default function NoiseVisualization({
                     return;
                 }
 
-                const sourceNoise = getSourceNoise ? getSourceNoise() : 100;
+                const sourceNoise = Number.isFinite(smoothedNoiseRef.current) && smoothedNoiseRef.current > 0
+                    ? smoothedNoiseRef.current
+                    : (getSourceNoise ? getSourceNoise() : 100);
 
                 generateNoisePoints(planePos, sourceNoise);
+                viewer.scene.requestRender();
 
                 animationFrameRef.current = requestAnimationFrame(updateNoise);
             };

@@ -33,6 +33,7 @@ import {
     saveCustomRouteToFile,
     downloadCSVFile
 } from '@/util/CustomRouteManager';
+import { getUserErrorMessage } from '@/services/apiError';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -170,11 +171,6 @@ export default function CustomRoute() {
                     filePath: saveResult.filePath
                 };
 
-                // 保存到localStorage
-                const existingRoutes = JSON.parse(localStorage.getItem('customRoutes') || '[]');
-                const updatedRoutes = [...existingRoutes, newRoute];
-                localStorage.setItem('customRoutes', JSON.stringify(updatedRoutes));
-
                 // 添加到Redux store
                 dispatch(loadRouteData({
                     name: newRoute.name,
@@ -189,6 +185,7 @@ export default function CustomRoute() {
                     waypoints: []
                 });
                 routeForm.resetFields();
+                window.dispatchEvent(new CustomEvent('custom-routes-updated'));
 
                 // 自动下载CSV文件
                 try {
@@ -203,7 +200,7 @@ export default function CustomRoute() {
             }
         } catch (error) {
             console.error('保存航线时出错:', error);
-            message.error('保存航线时出现错误');
+            message.error(getUserErrorMessage(error, '保存航线时出现错误'));
         }
     };
 

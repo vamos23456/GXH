@@ -1,0 +1,121 @@
+/* 科技感导航栏样式 */
+.nav-bar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px;
+  height: 100%;
+}
+
+/* 导航按钮基础样式 */
+.nav-button {
+  background: linear-gradient(135deg, rgba(18, 24, 39, 0.8), rgba(30, 41, 59, 0.8)) !important;
+  border: 1px solid rgba(0, 212, 255, 0.3) !important;
+  color: #ffffff !important;
+  border-radius: 6px !important;
+  transition: all 0.3s ease !important;
+  backdrop-filter: blur(10px);
+}
+
+.nav-button:hover {
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.2), rgba(139, 92, 246, 0.2)) !important;
+  border-color: rgba(0, 212, 255, 0.6) !important;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.4) !important;
+  transform: translateY(-2px);
+}
+
+/* 激活状态样式 */
+.nav-button-active {
+  background: linear-gradient(135deg, #00d4ff, #8b5cf6) !important;
+  border-color: rgba(0, 212, 255, 0.8) !important;
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.6) !important;
+  color: #ffffff !important;
+}
+
+.nav-button-active:hover {
+  box-shadow: 0 0 30px rgba(0, 212, 255, 0.8) !important;
+  transform: translateY(-2px);
+}
+
+/* 圆形按钮样式 */
+.nav-circle-button {
+  background: rgba(18, 24, 39, 0.8) !important;
+  border: 1px solid rgba(0, 212, 255, 0.3) !important;
+  border-radius: 50% !important;
+  transition: all 0.3s ease !important;
+}
+
+.nav-circle-button:hover {
+  background: rgba(0, 212, 255, 0.2) !important;
+  border-color: rgba(0, 212, 255, 0.6) !important;
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.4) !important;
+  transform: scale(1.1);
+}
+
+/* 展开按钮样式 */
+.expand-button {
+  background: rgba(18, 24, 39, 0.8) !important;
+  border: 1px solid rgba(0, 212, 255, 0.3) !important;
+  border-radius: 50% !important;
+  margin-bottom: 16px !important;
+  transition: all 0.3s ease !important;
+}
+
+.expand-button:hover {
+  background: rgba(0, 212, 255, 0.2) !important;
+  border-color: rgba(0, 212, 255, 0.6) !important;
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.4) !important;
+}
+
+/* 图标颜色 */
+.nav-icon {
+  color: #00d4ff !important;
+}
+
+.nav-button-active .nav-icon {
+  color: #ffffff !important;
+}
+
+/* 按钮文本样式 */
+.nav-button-text {
+  font-weight: 600 !important;
+  font-family: 'Orbitron', sans-serif !important;
+  letter-spacing: 0.5px !important;
+}
+
+/* 工具提示样式 */
+.nav-tooltip {
+  background: rgba(18, 24, 39, 0.95) !important;
+  border: 1px solid rgba(0, 212, 255, 0.3) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+  color: #ffffff !important;
+  font-family: 'Orbitron', sans-serif !important;
+  font-size: 12px !important;
+  padding: 6px 12px !important;
+}
+
+.nav-tooltip .ant-tooltip-arrow {
+  border-right-color: rgba(0, 212, 255, 0.3) !important;
+}
+
+/* 动画效果 */
+@keyframes navPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(0, 212, 255, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(0, 212, 255, 0.8);
+  }
+}
+
+.nav-button-active {
+  animation: navPulse 2s infinite;
+}
+
+/* 分隔线 */
+.nav-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.3), transparent);
+  margin: 8px 0;
+}

@@ -13,6 +13,13 @@ import { useDispatch } from 'react-redux';
 import { loadRouteData, setDisplayRouteList, setShowRoute } from '@/store/flightSlice';
 import { flyTo } from '@/store/cameraMovingSlice';
 import CustomRoute from './CustomRoute';
+import {
+    deleteCustomRoute,
+    loadCustomRouteFile,
+    loadCustomRouteManifest,
+    saveCustomRouteToFile
+} from '@/util/CustomRouteManager';
+import { getUserErrorMessage } from '@/services/apiError';
 
 const { Text } = Typography;
 const { Option } = Select;
@@ -33,6 +40,14 @@ export default function RouteManagement() {
     useEffect(() => {
         loadAvailableData();
         loadCustomRoutes();
+
+        const onCustomRoutesUpdated = () => {
+            loadCustomRoutes();
+        };
+        window.addEventListener('custom-routes-updated', onCustomRoutesUpdated);
+        return () => {
+            window.removeEventListener('custom-routes-updated', onCustomRoutesUpdated);
+        };
     }, []);
 
     // 加载可用的机场和航线数据
@@ -72,15 +87,20 @@ export default function RouteManagement() {
     };
 
     // 加载自定义航线
-    const loadCustomRoutes = () => {
+    const loadCustomRoutes = async () => {
         try {
-            const savedRoutes = localStorage.getItem('customRoutes');
-            if (savedRoutes) {
-                const routes = JSON.parse(savedRoutes);
-                setCustomRoutes(routes);
-            }
+            const manifest = await loadCustomRouteManifest();
+            const normalized = Array.isArray(manifest)
+                ? manifest.map((item) => ({
+                    ...item,
+                    fileName: item.fileName || item.name,
+                    name: item.displayName || item.name
+                }))
+                : [];
+            setCustomRoutes(normalized);
         } catch (error) {
             console.error('加载自定义航线失败:', error);
+            message.error(getUserErrorMessage(error, '加载自定义航线失败'));
         }
     };
 
@@ -92,6 +112,9 @@ export default function RouteManagement() {
             // 如果是自定义航线，直接使用waypoints数据
             if (route.waypoints && route.waypoints.length > 0) {
                 waypoints = route.waypoints;
+            } else if (!route.airport || route.airport === 'custom') {
+                const fileName = route.fileName || route.name;
+                waypoints = await loadCustomRouteFile(fileName);
             } else {
                 // 如果是官方航线，需要加载CSV文件
                 const response = await fetch(`/data/airports/${route.airport.toUpperCase()}/route/${route.name}.csv`);
@@ -119,20 +142,20 @@ export default function RouteManagement() {
 
                 // 设置显示航线列表
                 dispatch(setDisplayRouteList([{
-                    name: route.name,
-                    key: route.id || route.name
+                    name: route.displayName || route.name,
+                    key: route.key || route.name
                 }]));
 
                 // 确保航线显示开关开启
                 dispatch(setShowRoute(true));
 
-                message.success(`正在预览航线: ${route.name}`);
+                message.success(`正在预览航线: ${route.displayName || route.name}`);
             } else {
                 message.warning('该航线暂无航路点数据');
             }
         } catch (error) {
             console.error('预览航线失败:', error);
-            message.error(`预览航线失败: ${error.message}`);
+            message.error(`预览航线失败: ${getUserErrorMessage(error, '请求失败')}`);
         }
     };
 
@@ -185,32 +208,36 @@ export default function RouteManagement() {
     };
 
     // 删除自定义航线
-    const handleDeleteRoute = (routeId) => {
+    const handleDeleteRoute = async (fileName) => {
         try {
-            const updatedRoutes = customRoutes.filter(route => route.id !== routeId);
-            setCustomRoutes(updatedRoutes);
-            localStorage.setItem('customRoutes', JSON.stringify(updatedRoutes));
+            await deleteCustomRoute(fileName);
+            await loadCustomRoutes();
             message.success('航线删除成功');
         } catch (error) {
             console.error('删除航线失败:', error);
-            message.error('删除航线失败');
+            message.error(getUserErrorMessage(error, '删除航线失败'));
         }
     };
 
     // 复制航线
-    const handleDuplicateRoute = (route) => {
-        const newRoute = {
-            ...route,
-            id: Date.now().toString(),
-            name: `${route.name}_副本`,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        };
-        
-        const updatedRoutes = [...customRoutes, newRoute];
-        setCustomRoutes(updatedRoutes);
-        localStorage.setItem('customRoutes', JSON.stringify(updatedRoutes));
-        message.success('航线复制成功');
+    const handleDuplicateRoute = async (route) => {
+        try {
+            const sourceFileName = route.fileName || route.name;
+            const waypoints = route.waypoints && route.waypoints.length > 0
+                ? route.waypoints
+                : await loadCustomRouteFile(sourceFileName);
+            const routePayload = {
+                name: `${route.displayName || route.name}_副本`,
+                description: route.description || '',
+                waypoints
+            };
+            await saveCustomRouteToFile(routePayload, 'CUSTOM');
+            await loadCustomRoutes();
+            message.success('航线复制成功');
+        } catch (error) {
+            console.error('复制航线失败:', error);
+            message.error(`复制航线失败: ${getUserErrorMessage(error, '请求失败')}`);
+        }
     };
 
     // 获取过滤后的航线
@@ -295,7 +322,7 @@ export default function RouteManagement() {
             }
         } catch (error) {
             console.error('显示航线失败:', error);
-            message.error(`显示航线失败: ${error.message}`);
+            message.error(`显示航线失败: ${getUserErrorMessage(error, '请求失败')}`);
         }
     };
 
@@ -310,16 +337,19 @@ export default function RouteManagement() {
             const displayRoutes = [];
             
             for (const route of selectedCustomRouteRows) {
-                if (route.waypoints && route.waypoints.length > 0) {
-                    // 加载航线数据到Redux store
+                const routeFileName = route.fileName || route.name;
+                const waypoints = route.waypoints && route.waypoints.length > 0
+                    ? route.waypoints
+                    : await loadCustomRouteFile(routeFileName);
+                if (waypoints.length > 0) {
                     dispatch(loadRouteData({
-                        name: route.name,
-                        route: route.waypoints
+                        name: route.displayName || route.name,
+                        route: waypoints
                     }));
 
                     displayRoutes.push({
-                        name: route.name,
-                        key: route.id || route.name
+                        name: route.displayName || route.name,
+                        key: route.key || route.name
                     });
                 }
             }
@@ -335,7 +365,7 @@ export default function RouteManagement() {
             }
         } catch (error) {
             console.error('显示自定义航线失败:', error);
-            message.error(`显示自定义航线失败: ${error.message}`);
+            message.error(`显示自定义航线失败: ${getUserErrorMessage(error, '请求失败')}`);
         }
     };
 
@@ -398,7 +428,11 @@ export default function RouteManagement() {
             title: '航路点',
             dataIndex: 'waypoints',
             key: 'waypoints',
-            render: (waypoints) => <Tag color="green">{waypoints?.length || 0}</Tag>
+            render: (waypoints) => (
+                <Tag color="green">
+                    {Array.isArray(waypoints) ? waypoints.length : Number(waypoints || 0)}
+                </Tag>
+            )
         },
         {
             title: '创建时间',
@@ -430,7 +464,7 @@ export default function RouteManagement() {
                     </Tooltip>
                     <Popconfirm
                         title="确定删除此航线？"
-                        onConfirm={() => handleDeleteRoute(record.id)}
+                        onConfirm={() => handleDeleteRoute(record.fileName || record.name)}
                         okText="确定"
                         cancelText="取消"
                     >
@@ -513,7 +547,7 @@ export default function RouteManagement() {
                             dataSource={customRoutes}
                             size="small"
                             pagination={false}
-                            rowKey="id"
+                            rowKey={(record) => record.fileName || record.name}
                             scroll={{ y: 200 }}
                         />
                         <div style={{ marginTop: '8px', textAlign: 'center' }}>

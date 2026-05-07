@@ -2,6 +2,7 @@ import { Button, Tooltip } from "antd";
 import {SearchOutlined, PlayCircleOutlined, MenuOutlined, CloudUploadOutlined, EnvironmentOutlined} from "@ant-design/icons";
 import {useDispatch, useSelector} from "react-redux";
 import {setActiveMode} from "../../store/flightSlice";
+import "./NavBar.css";
 
 export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
     const dispatch = useDispatch();
@@ -15,24 +16,19 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
     };
     
     const menuItems = [
-        { key: 'search', icon: <SearchOutlined />, title: '机场搜索' },
-        { key: 'routeManagement', icon: <EnvironmentOutlined />, title: '航线管理' },
-        { key: 'flights', icon: <CloudUploadOutlined />, title: '航班导入' },
-        { key: 'control', icon: <PlayCircleOutlined />, title: '飞行控制' }
+        { key: 'search', icon: <SearchOutlined className="nav-icon" />, title: '机场搜索' },
+        { key: 'routeManagement', icon: <EnvironmentOutlined className="nav-icon" />, title: '航线管理' },
+        { key: 'flights', icon: <CloudUploadOutlined className="nav-icon" />, title: '航班导入' },
+        { key: 'control', icon: <PlayCircleOutlined className="nav-icon" />, title: '飞行控制' }
     ];
 
     return (
-        <>
+        <div className="nav-bar-container">
             {/* 展开/收起按钮 */}
             <Button
-                icon={<MenuOutlined />}
+                icon={<MenuOutlined className="nav-icon" />}
                 onClick={onToggleExpand}
-                style={{
-                    width: '40px',
-                    height: '40px',
-                    marginBottom: '2px',
-                    marginRight:'5px',
-                }}
+                className="expand-button"
                 shape="circle"
             />
 
@@ -41,7 +37,7 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
                 <div key={item.key} style={{ width: '100%', paddingLeft: expanded ? '10px' : '0' }}>
                     {expanded ? (
                         <Button
-                            type={activeMode === item.key ? 'primary' : 'default'}
+                            className={`nav-button ${activeMode === item.key ? 'nav-button-active' : ''}`}
                             icon={item.icon}
                             onClick={() => handleModeChange(item.key)}
                             style={{
@@ -53,12 +49,16 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
                                 gap: '8px'
                             }}
                         >
-                            {item.title}
+                            <span className="nav-button-text">{item.title}</span>
                         </Button>
                     ) : (
-                        <Tooltip title={item.title} placement="right">
+                        <Tooltip 
+                            title={item.title} 
+                            placement="right"
+                            className="nav-tooltip"
+                        >
                             <Button
-                                type={activeMode === item.key ? 'primary' : 'default'}
+                                className={`nav-circle-button ${activeMode === item.key ? 'nav-button-active' : ''}`}
                                 icon={item.icon}
                                 onClick={() => handleModeChange(item.key)}
                                 style={{
@@ -66,7 +66,7 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
                                     height: '40px',
                                     display: 'flex',
                                     alignItems: 'center',
-                                    marginLeft:'7px'
+                                    justifyContent: 'center'
                                 }}
                                 shape="circle"
                             />
@@ -74,6 +74,6 @@ export default function NavBar({ onModeChange, expanded, onToggleExpand }) {
                     )}
                 </div>
             ))}
-        </>
+        </div>
     );
 }

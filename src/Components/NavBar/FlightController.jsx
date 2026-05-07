@@ -1,5 +1,5 @@
 
-import {Card, Space, Typography, Table, Button, Tabs} from "antd";
+import {Card, Space, Typography, Table, Button, Tabs, message} from "antd";
 import {CloudUploadOutlined, PlayCircleOutlined, PlusOutlined} from "@ant-design/icons";
 import React, {useEffect, useState} from "react";
 import {listFlightPlans, loadFlightPlan} from "@/util/Loader";
@@ -17,9 +17,18 @@ export default function FlightController(){
     const [selectedKeys,setSelectedKeys] = useState([]);
     const [selectedRows,setSelectedRows] = useState([]);
 
+    const reloadPlanList = () => {
+        listFlightPlans().then(setPlanList).catch(e=>console.warn(e));
+    };
+
     // 加载 flight manifest
     useEffect(()=>{
-        listFlightPlans().then(setPlanList).catch(e=>console.warn(e));
+        reloadPlanList();
+        const onFlightsUpdated = () => reloadPlanList();
+        window.addEventListener("flights-updated", onFlightsUpdated);
+        return () => {
+            window.removeEventListener("flights-updated", onFlightsUpdated);
+        };
     },[]);
 
     const columns = [
@@ -39,6 +48,7 @@ export default function FlightController(){
                 flights.push(data);
             }catch(e){
                 console.error(e);
+                message.error(`加载航班失败: ${row.name}`);
             }
         }
         if(flights.length) dispatch(addFlights(flights));

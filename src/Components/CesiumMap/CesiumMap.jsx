@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState, useCallback} from "react"
+import React, {useEffect, useMemo, useRef, useState} from "react"
 import {
     CameraFlyTo,
     Cesium3DTileset,
@@ -9,9 +9,11 @@ import "cesium/Build/Cesium/Widgets/widgets.css";
 import {
     Cartesian3,
     createWorldTerrainAsync,
+    HeadingPitchRange,
     Ion,
     JulianDate,
-    IonResource
+    IonResource,
+    Matrix4
 } from "cesium";
 import {useDispatch, useSelector} from "react-redux";
 
@@ -127,6 +129,8 @@ export default function CesiumMap() {
     }, [flightState.reset, dispatch]);
 
     const trackedEntity = cameraState.trackedFlightName ? entityMapRef.current.get(cameraState.trackedFlightName) : undefined;
+    const viewerTrackedEntity = trackedEntity && !cameraState.viewLocked ? trackedEntity : undefined;
+    const lockInitializedRef = useRef(false);
 
     //生成地形 - 使用缓存避免重复创建
     const terrainProvider = useMemo(() => createWorldTerrainAsync(), []);
@@ -160,158 +164,86 @@ export default function CesiumMap() {
 
             // 优化相机控制器
             const controller = viewer.scene.screenSpaceCameraController;
-            controller.enableCollisionDetection = false; // 关闭碰撞检测以提升性能
+            controller.enableCollisionDetection = true;
             controller.enableLook = true;
             controller.enablePan = true;
             controller.enableRotate = true;
             controller.enableTilt = true;
             controller.enableZoom = true;
+            controller.inertiaZoom = 0.75;
+            controller.zoomFactor = 0.25;
+            controller.minimumZoomDistance = 20.0;
+            controller.maximumZoomDistance = 300000.0;
         }
         return () => {
             dispatch(setViewerReady(false));
         };
     }, [performanceConfig, dispatch]);
 
-         // 计算基于距离的缩放因子 - 移到组件顶层
-     const calculateZoomFactor = useCallback((distance) => {
-         // 分段设置，提供更精细的控制
-         if (distance < 10) {
-             return 0.02 + (distance / 10) * 0.03;
-         } else if (distance < 50) {
-             return 0.05 + ((distance - 10) / 40) * 0.1;
-         } else if (distance < 200) {
-             return 0.15 + ((distance - 50) / 150) * 0.35;
-         } else if (distance < 1000) {
-             return 0.5 + ((distance - 200) / 800) * 1.0;
-         } else if (distance < 5000) {
-             return 1.5 + ((distance - 1000) / 4000) * 1.5;
-         } else {
-             const maxDistance = 50000;
-             const clampedDistance = Math.min(distance, maxDistance);
-             return 3.0 + ((clampedDistance - 5000) / 45000) * 2.0;
-         }
-     }, []);
+    // 跟踪状态下应用稳定的相机控制，保证可环绕与可缩放
+    useEffect(() => {
+        const viewer = viewerRef.current?.cesiumElement;
+        if (!viewer || viewer.isDestroyed()) return;
+        const controller = viewer.scene.screenSpaceCameraController;
 
-     // 根据距离动态调整滚轮缩放灵敏度 - 优化版本
-     useEffect(() => {
-         const viewer = viewerRef.current?.cesiumElement;
-         if (!viewer || viewer.isDestroyed()) return;
+        controller.enableLook = true;
+        controller.enableRotate = true;
+        controller.enableTilt = true;
+        controller.enableZoom = true;
+        controller.enablePan = !viewerTrackedEntity;
+        controller.minimumZoomDistance = viewerTrackedEntity ? 20.0 : 1.0;
+        controller.maximumZoomDistance = trackedEntity ? 300000.0 : 100000000.0;
+        controller.inertiaZoom = 0.75;
+        controller.zoomFactor = 0.25;
+    }, [viewerTrackedEntity, trackedEntity]);
 
-         const controller = viewer.scene.screenSpaceCameraController;
-
-        // 清理函数数组，确保正确清理
-        const cleanupFunctions = [];
-
-        if (trackedEntity) {
-            console.log('[缩放] 开始跟踪，初始化动态缩放');
-
-            // 节流变量 - 移到外部作用域
-            let lastUpdateTime = 0;
-            const UPDATE_THROTTLE = 200; // 增加到200ms节流以提升性能
-
-                         // 实时距离监听器
-             const updateZoomSettings = () => {
-                 const now = Date.now();
-                 if (now - lastUpdateTime < UPDATE_THROTTLE) return;
-                 lastUpdateTime = now;
-
-                 if (!trackedEntity.position || viewer.isDestroyed()) return;
-
-                 const currentTime = viewer.clock.currentTime;
-                 const entityPosition = trackedEntity.position.getValue(currentTime);
-                 if (!entityPosition) return;
-
-                 const cameraPosition = viewer.camera.position;
-                 const distance = Cartesian3.distance(cameraPosition, entityPosition);
-
-                 // 根据距离动态调整缩放因子
-                 const zoomFactor = calculateZoomFactor(distance);
-                 controller.zoomFactor = zoomFactor;
-
-                 // 根据距离计算惯性缩放
-                 let inertiaZoom;
-                 if (distance < 50) {
-                     inertiaZoom = 0.05;
-                 } else if (distance < 200) {
-                     inertiaZoom = 0.1 + ((distance - 50) / 150) * 0.2;
-                 } else if (distance < 1000) {
-                     inertiaZoom = 0.3 + ((distance - 200) / 800) * 0.3;
-                 } else {
-                     inertiaZoom = Math.min(0.9, 0.6 + ((distance - 1000) / 10000) * 0.3);
-                 }
-                 controller.inertiaZoom = inertiaZoom;
-             };
-
-            // 设置基本参数
-            controller.minimumZoomDistance = 5;
-            controller.maximumZoomDistance = 100000;
-
-            // 立即执行一次
-            updateZoomSettings();
-
-            // 监听相机变化 - 使用更低的频率
-            const cameraChangedListener = viewer.camera.changed.addEventListener(updateZoomSettings);
-            cleanupFunctions.push(() => {
-                if (!viewer.isDestroyed()) {
-                    viewer.camera.changed.removeEventListener(cameraChangedListener);
-                }
-            });
-
-            // 也监听时钟tick，但降低频率
-            const tickListener = viewer.clock.onTick.addEventListener(() => {
-                // 只在时钟tick时更新，不调用updateZoomSettings
-                if (Math.random() < 0.1) { // 只10%的概率更新
-                    updateZoomSettings();
-                }
-            });
-            cleanupFunctions.push(() => {
-                if (!viewer.isDestroyed()) {
-                    viewer.clock.onTick.removeEventListener(tickListener);
-                }
-            });
-
-        } else {
-            console.log('[缩放] 取消跟踪，恢复默认缩放设置');
-            // 恢复默认值
-            controller.zoomFactor = 3.0;
-            controller.inertiaZoom = 0.9;
-            controller.minimumZoomDistance = 1.0;
-            controller.maximumZoomDistance = undefined;
-        }
-
-        // 返回清理函数
-        return () => {
-            cleanupFunctions.forEach(cleanup => cleanup());
-        };
-
-    }, [trackedEntity]);
-
-    // 强制 Cesium Viewer 跟踪选中的飞机实体
+    // 强制 Cesium Viewer 跟踪选中的飞机实体（锁定模式除外）
     useEffect(() => {
         const viewer = viewerRef.current?.cesiumElement;
         if (!viewer || viewer.isDestroyed()) return;
 
-        viewer.trackedEntity = trackedEntity || undefined;
-
-        // 切换跟踪时，若已锁定视角，则重新应用 viewFrom
-        if (trackedEntity && cameraState.viewLocked) {
-            trackedEntity.viewFrom = new Cartesian3(-150.0, 0.0, 30.0);
+        viewer.trackedEntity = viewerTrackedEntity || undefined;
+        if (viewerTrackedEntity) {
+            viewerTrackedEntity.viewFrom = undefined;
         }
 
-    }, [trackedEntity, cameraState.viewLocked]);
+    }, [viewerTrackedEntity]);
 
-    // 视角锁定功能：利用 Cesium 内置 trackedEntity.viewFrom 实现"尾随"
+    // 视角锁定：锁定目标为飞机，但允许用户自由环绕与缩放
     useEffect(() => {
-        if (!trackedEntity) return;
+        const viewer = viewerRef.current?.cesiumElement;
+        if (!viewer || viewer.isDestroyed() || !trackedEntity || !cameraState.viewLocked) return;
 
-        if (cameraState.viewLocked) {
-            // 设置相机相对于飞机本体坐标系的偏移：后方 150m，稍高 30m
-            trackedEntity.viewFrom = new Cartesian3(-150.0, 0.0, 30.0);
-        } else {
-            // 取消锁定，恢复默认
-            trackedEntity.viewFrom = undefined;
-        }
+        const MIN_RANGE = 30.0;
+        const MAX_RANGE = 300000.0;
+        const DEFAULT_LOCK_RANGE = 120.0;
 
+        const onTick = () => {
+            if (viewer.isDestroyed() || !trackedEntity.position) return;
+            const time = viewer.clock.currentTime;
+            const target = trackedEntity.position.getValue(time);
+            if (!target) return;
+
+            // lookAt 模式下要使用世界坐标，否则会误判为极小距离导致“吸到最小缩放”
+            const currentRangeRaw = Cartesian3.distance(viewer.camera.positionWC, target);
+            const currentRange = (!lockInitializedRef.current && currentRangeRaw > DEFAULT_LOCK_RANGE)
+                ? DEFAULT_LOCK_RANGE
+                : currentRangeRaw;
+            const range = Math.min(MAX_RANGE, Math.max(MIN_RANGE, currentRange));
+            const heading = viewer.camera.heading;
+            const pitch = viewer.camera.pitch;
+            viewer.camera.lookAt(target, new HeadingPitchRange(heading, pitch, range));
+            lockInitializedRef.current = true;
+        };
+
+        viewer.clock.onTick.addEventListener(onTick);
+        return () => {
+            if (!viewer.isDestroyed()) {
+                viewer.clock.onTick.removeEventListener(onTick);
+                viewer.camera.lookAtTransform(Matrix4.IDENTITY);
+            }
+            lockInitializedRef.current = false;
+        };
     }, [trackedEntity, cameraState.viewLocked]);
 
     // 将字符串转回JulianDate对象
@@ -341,7 +273,7 @@ export default function CesiumMap() {
           navigationHelpButton={false}
           fullscreenButton={false}
           style={{width: "100%",height:"100%"}}
-          trackedEntity={trackedEntity}
+          trackedEntity={viewerTrackedEntity}
           terrainProvider={terrainProvider}
           // 性能优化选项
           orderIndependentTranslucency={false}
@@ -351,16 +283,15 @@ export default function CesiumMap() {
               url={IonResource.fromAssetId(96188)}
               maximumScreenSpaceError={performanceConfig.maximumScreenSpaceError}
               maximumMemoryUsage={performanceConfig.maximumMemoryUsage}
-              dynamicScreenSpaceError={true}
-              dynamicScreenSpaceErrorDensity={0.00278}
-              dynamicScreenSpaceErrorFactor={4.0}
+              dynamicScreenSpaceError={false} // 关闭动态屏幕空间误差以提高性能
               skipLevelOfDetail={true}
-              baseScreenSpaceError={1024}
-              skipScreenSpaceErrorFactor={16}
-              skipLevels={1}
+              baseScreenSpaceError={2048} // 增加基础屏幕空间误差
+              skipScreenSpaceErrorFactor={32} // 增加跳过因子
+              skipLevels={2} // 增加跳过级别
               immediatelyLoadDesiredLevelOfDetail={false}
               loadSiblings={false}
               cullWithChildrenBounds={true}
+              preferLeaves={true} // 优先加载叶子节点
           />
           <Route/>
           <Flights

@@ -1,30 +1,93 @@
 import {Entity, ModelGraphics, PathGraphics} from "resium";
 import FlownWall from "@/Components/CesiumMap/FlownWall";
 import {Color} from "cesium";
-import React, {useMemo} from "react";
-import {buildRouteSamples, makeVelocityWithBank} from "@/util/RouteCompute";
+import React, {useEffect, useState, useRef} from "react";
+import {
+    buildRouteSamplesFromSerialized,
+    makeVelocityWithBank
+} from "@/util/RouteCompute";
 import {useSelector} from "react-redux";
+import {getRouteComputedSamples} from "@/services/algorithmService";
+
+// 缓存计算结果
+const routeCache = new Map();
 
 export default function Flights({flightStartTime, planeRef, viewerRef, registerEntity=()=>{}}){
     const routes = useSelector(state=>state.flight.routes);
     const flights = useSelector(state=>state.flight.flights);
     const wallVisible = useSelector(state=>state.flight.wallVisible);
 
-    // 对每个航班 memoize 其路径数据
-    const flightProps = useMemo(()=>{
-        const result = {};
-        flights.forEach(f=>{
-            const routeKey = f.route.endsWith('.csv') ? f.route : `${f.route}.csv`;
-            const routePoints = routes[routeKey];
-            console.log('[flightProps] flight', f.name, 'routeKey', routeKey, 'points', routePoints?.length);
-            if(routePoints && routePoints.length){
-                const {posProp, stop} = buildRouteSamples(routePoints, flightStartTime, 250);
-                const orientProp = makeVelocityWithBank(posProp);
-                result[f.name] = {posProp, orientProp};
+    const [flightProps, setFlightProps] = useState({});
+    const processingRef = useRef(new Set());
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const buildAllFlightProps = async () => {
+            const result = {};
+            const promises = [];
+
+            for (const flight of flights) {
+                const routeKey = flight.route.endsWith('.csv') ? flight.route : `${flight.route}.csv`;
+                const routePoints = routes[routeKey];
+                if (!routePoints || !routePoints.length) continue;
+
+                // 生成缓存键
+                const cacheKey = `${routeKey}_${routePoints.length}_${routePoints[0].Lon}_${routePoints[0].Lat}`;
+                
+                // 检查缓存
+                if (routeCache.has(cacheKey)) {
+                    const cached = routeCache.get(cacheKey);
+                    const posProp = buildRouteSamplesFromSerialized(cached, flightStartTime).posProp;
+                    const orientProp = makeVelocityWithBank(posProp);
+                    result[flight.name] = { posProp, orientProp };
+                    continue;
+                }
+
+                // 避免重复处理
+                if (processingRef.current.has(cacheKey)) continue;
+                processingRef.current.add(cacheKey);
+
+                const promise = getRouteComputedSamples(routePoints, 200) // 减少采样点数量
+                    .then(computed => {
+                        if (!computed?.samples?.length) {
+                            console.error('[Flights] python route compute returned empty samples for', flight.name);
+                            return null;
+                        }
+                        // 缓存计算结果
+                        routeCache.set(cacheKey, computed.samples);
+                        return computed.samples;
+                    })
+                    .catch(error => {
+                        console.error('[Flights] python route compute failed for', flight.name, error);
+                        return null;
+                    })
+                    .finally(() => {
+                        processingRef.current.delete(cacheKey);
+                    });
+
+                promises.push(promise.then(samples => {
+                    if (!samples || cancelled) return;
+                    const posProp = buildRouteSamplesFromSerialized(samples, flightStartTime).posProp;
+                    const orientProp = makeVelocityWithBank(posProp);
+                    result[flight.name] = { posProp, orientProp };
+                }));
             }
-        });
-        return result;
-    },[flights, routes, flightStartTime]);
+
+            // 等待所有计算完成
+            await Promise.all(promises);
+
+            if (!cancelled) {
+                setFlightProps(result);
+            }
+        };
+
+        buildAllFlightProps();
+        return () => {
+            cancelled = true;
+            processingRef.current.clear();
+        };
+    }, [flights, routes, flightStartTime]);
 
     const viewerReady = !!viewerRef.current?.cesiumElement;
     //console.log('[Flights] viewerReady', viewerReady, 'noiseVisible', noiseVisible, 'flights', flights.map(f=>f.name));

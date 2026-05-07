@@ -1,16 +1,108 @@
-.App{
+/* 科技感主题 */
+:root {
+  --tech-bg-primary: #0a0e17;
+  --tech-bg-secondary: #121827;
+  --tech-bg-tertiary: #1e293b;
+  --tech-accent-blue: #00d4ff;
+  --tech-accent-purple: #8b5cf6;
+  --tech-accent-green: #10b981;
+  --tech-text-primary: #ffffff;
+  --tech-text-secondary: #94a3b8;
+  --tech-border-color: rgba(0, 212, 255, 0.3);
+  --tech-glow-blue: 0 0 20px rgba(0, 212, 255, 0.5);
+  --tech-glow-purple: 0 0 20px rgba(139, 92, 246, 0.5);
 }
-.Dash{
 
-}
-.Header{
-    background-color: white;
-    height: 100%;
+.App {
+  background: var(--tech-bg-primary);
+  min-height: 100vh;
+  overflow: hidden;
+  position: relative;
 }
 
-.Container{
-    height:100vh;
+.App::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(0, 212, 255, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 40% 80%, rgba(16, 185, 129, 0.1) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: -1;
 }
-.NavBar{
-    padding: 10px;
+
+.Container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.Dash {
+  flex: 1;
+  display: flex;
+  gap: 1px;
+  background: var(--tech-border-color);
+}
+
+/* 导航栏容器样式 */
+.NavBar {
+  padding: 0;
+  background: linear-gradient(135deg, var(--tech-bg-secondary) 0%, var(--tech-bg-tertiary) 100%);
+  border-right: 1px solid var(--tech-border-color);
+  box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
+}
+
+/* 主内容区域 */
+.main-content {
+  flex: 1;
+  background: var(--tech-bg-primary);
+  position: relative;
+}
+
+/* 科技感边框效果 */
+.tech-border {
+  border: 1px solid var(--tech-border-color);
+  border-radius: 8px;
+  background: rgba(18, 24, 39, 0.8);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--tech-glow-blue);
+}
+
+/* 科技感按钮效果 */
+.tech-button {
+  background: linear-gradient(135deg, var(--tech-accent-blue), var(--tech-accent-purple));
+  border: none;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-weight: 600;
+}
+
+.tech-button:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--tech-glow-blue);
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--tech-bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--tech-accent-blue);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tech-accent-purple);
 }
